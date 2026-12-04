@@ -342,6 +342,11 @@ def pos_view(request):
 
 def analytics_dashboard_view(request):
     period = request.GET.get('period', '30d').strip().lower()
+    daily_payment = request.GET.get('daily_payment', 'all').strip().lower()
+    valid_payments = {'all': 'All Payments', 'cash': 'Cash', 'gcash': 'GCash', 'maya': 'Maya', 'card': 'Card'}
+    if daily_payment not in valid_payments:
+        daily_payment = 'all'
+    daily_payment_label = valid_payments[daily_payment]
     now = timezone.now()
     today = now.date()
 
@@ -528,8 +533,12 @@ def analytics_dashboard_view(request):
     deleted_products_log = DeletedProductLog.objects.all()
 
     # 5b. Daily Sales Summary (Grouped by Day with Per-Product Breakdown)
+    daily_orders_qs = orders_qs
+    if daily_payment != 'all':
+        daily_orders_qs = daily_orders_qs.filter(payment_method__iexact=daily_payment)
+
     daily_map = {}
-    for ord_obj in orders_qs.prefetch_related('items__product').order_by('-created_at'):
+    for ord_obj in daily_orders_qs.prefetch_related('items__product').order_by('-created_at'):
         day = ord_obj.created_at.date()
         if day not in daily_map:
             daily_map[day] = {
@@ -669,6 +678,8 @@ def analytics_dashboard_view(request):
         'unlinked_units_sold': unlinked_units_sold,
         'unlinked_sales_amount': unlinked_sales_amount,
         'daily_sales_summary': daily_sales_summary,
+        'daily_payment': daily_payment,
+        'daily_payment_label': daily_payment_label,
         'daily_summary_total_days': len(daily_sales_summary),
         'daily_summary_total_orders': daily_summary_total_orders,
         'daily_summary_total_units': daily_summary_total_units,

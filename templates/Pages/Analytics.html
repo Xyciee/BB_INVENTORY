@@ -754,11 +754,11 @@
         <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
             <!-- Period Filter Pills -->
             <div class="period-filter-bar">
-                <a href="?period=today" class="period-pill {% if period == 'today' %}active{% endif %}">Today</a>
-                <a href="?period=7d" class="period-pill {% if period == '7d' %}active{% endif %}">Last 7 Days</a>
-                <a href="?period=30d" class="period-pill {% if period == '30d' %}active{% endif %}">Last 30 Days</a>
-                <a href="?period=this_month" class="period-pill {% if period == 'this_month' %}active{% endif %}">This Month</a>
-                <a href="?period=all" class="period-pill {% if period == 'all' %}active{% endif %}">All Time</a>
+                <a href="?period=today{% if daily_payment != 'all' %}&amp;daily_payment={{ daily_payment }}{% endif %}" class="period-pill {% if period == 'today' %}active{% endif %}">Today</a>
+                <a href="?period=7d{% if daily_payment != 'all' %}&amp;daily_payment={{ daily_payment }}{% endif %}" class="period-pill {% if period == '7d' %}active{% endif %}">Last 7 Days</a>
+                <a href="?period=30d{% if daily_payment != 'all' %}&amp;daily_payment={{ daily_payment }}{% endif %}" class="period-pill {% if period == '30d' %}active{% endif %}">Last 30 Days</a>
+                <a href="?period=this_month{% if daily_payment != 'all' %}&amp;daily_payment={{ daily_payment }}{% endif %}" class="period-pill {% if period == 'this_month' %}active{% endif %}">This Month</a>
+                <a href="?period=all{% if daily_payment != 'all' %}&amp;daily_payment={{ daily_payment }}{% endif %}" class="period-pill {% if period == 'all' %}active{% endif %}">All Time</a>
             </div>
 
   
@@ -965,27 +965,38 @@
     </div>
 
     <!-- Daily Sales Summary (By Day) Section -->
-    <div class="summary-section-card" style="margin-bottom: 24px;">
+    <div class="summary-section-card" id="dailySalesSection" style="margin-bottom: 24px;">
         <div class="chart-card-header" style="flex-wrap: wrap;">
             <div>
                 <div class="chart-card-title">
                     <span>📅 Daily Sales Summary (By Day)</span>
                     <span class="chart-card-badge">{{ period_label }}</span>
+                    {% if daily_payment != 'all' %}
+                    <span class="chart-card-badge" style="background: #dbeafe; color: #1d4ed8;">{{ daily_payment_label }} Only</span>
+                    {% endif %}
                 </div>
                 <p style="font-size: 0.82rem; color: var(--text-muted); margin-top: 4px;">
                     Click any date to view every product sold and its exact sales breakdown for that day.
                 </p>
             </div>
-            {% if daily_sales_summary %}
             <div class="summary-header-controls">
+                <!-- Payment Method Filter Pills -->
+                <div class="period-filter-bar">
+                    <a href="?period={{ period }}&amp;daily_payment=all#dailySalesSection" class="period-pill {% if daily_payment == 'all' %}active{% endif %}">All</a>
+                    <a href="?period={{ period }}&amp;daily_payment=cash#dailySalesSection" class="period-pill {% if daily_payment == 'cash' %}active{% endif %}">💵 Cash</a>
+                    <a href="?period={{ period }}&amp;daily_payment=gcash#dailySalesSection" class="period-pill {% if daily_payment == 'gcash' %}active{% endif %}">📱 GCash</a>
+                    <a href="?period={{ period }}&amp;daily_payment=maya#dailySalesSection" class="period-pill {% if daily_payment == 'maya' %}active{% endif %}">💳 Maya</a>
+                    <a href="?period={{ period }}&amp;daily_payment=card#dailySalesSection" class="period-pill {% if daily_payment == 'card' %}active{% endif %}">💳 Card</a>
+                </div>
+                {% if daily_sales_summary %}
                 <button type="button" class="btn-export-report" id="toggleAllDaysBtn" onclick="toggleAllDailyRows()">
                     <span>▾ Expand All Days</span>
                 </button>
                 <button type="button" class="btn-export-report" onclick="exportDailySummaryCSV()">
                     <span>⬇️ Export Daily CSV</span>
                 </button>
+                {% endif %}
             </div>
-            {% endif %}
         </div>
 
         {% if daily_sales_summary %}
@@ -1088,7 +1099,11 @@
         </div>
         {% else %}
         <div style="text-align: center; padding: 36px 16px; color: var(--text-muted); font-size: 0.9rem; border: 1px dashed var(--border); border-radius: 12px;">
-            No daily sales recorded in this period yet.
+            {% if daily_payment != 'all' %}
+                No {{ daily_payment_label }} sales recorded in this period.
+            {% else %}
+                No daily sales recorded in this period yet.
+            {% endif %}
         </div>
         {% endif %}
     </div>
@@ -1565,7 +1580,7 @@ function exportDailySummaryCSV() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = 'daily_sales_summary_{{ period }}.csv';
+    link.download = 'daily_sales_summary_{{ period }}_{{ daily_payment }}.csv';
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
