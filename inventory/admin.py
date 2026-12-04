@@ -4,9 +4,10 @@ from decimal import Decimal
 import pandas as pd
 from django.contrib import admin, messages
 from django.db import transaction
+from django.db.models import Sum
 from django.shortcuts import render, redirect
 from django.urls import path
-from .models import Product, ProductVariant, Sale, SalesOrder, Category
+from .models import Product, ProductVariant, Sale, SalesOrder, Category, DeletedProductLog
 
 
 @admin.register(Category)
@@ -38,17 +39,30 @@ class ProductAdmin(admin.ModelAdmin):
         return f"{obj.total_stock} pcs"
     total_stock.short_description = "Stock"
 
+    def _archive_deleted_product(self, obj):
+        sales_agg = obj.sales.aggregate(qty=Sum('quantity_sold'), rev=Sum('total_amount'))
+        DeletedProductLog.objects.create(
+            barcode=obj.barcode,
+            name=obj.name,
+            category=obj.category_display,
+            price=obj.selling_price,
+            last_stock=obj.total_stock,
+            units_sold=sales_agg['qty'] or 0,
+            total_sales=sales_agg['rev'] or Decimal('0.00'),
+        )
+        obj.sales.update(product_name=obj.name, product_barcode=obj.barcode)
+
     def delete_model(self, request, obj):
         with transaction.atomic():
+            self._archive_deleted_product(obj)
             obj.variants.all().delete()
-            obj.sales.all().delete()
             obj.delete()
 
     def delete_queryset(self, request, queryset):
         with transaction.atomic():
             for obj in queryset:
+                self._archive_deleted_product(obj)
                 obj.variants.all().delete()
-                obj.sales.all().delete()
                 obj.delete()
 
     def get_urls(self):

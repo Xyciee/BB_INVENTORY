@@ -850,7 +850,7 @@
                                 {% for itm in order.items_list %}
                                 <div class="item-chip">
                                     <span class="item-chip-name">
-                                        {{ itm.product.name }}
+                                        {{ itm.display_product_name }}
                                         {% if itm.variant_name and itm.variant_name != 'Standard' %}
                                             <span style="color: var(--text-muted); font-size: 0.75rem;">({{ itm.variant_name }})</span>
                                         {% endif %}

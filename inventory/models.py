@@ -139,7 +139,9 @@ class SalesOrder(models.Model):
 
 class Sale(models.Model):
     order = models.ForeignKey(SalesOrder, on_delete=models.CASCADE, related_name='items', null=True, blank=True)
-    product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name='sales')
+    product = models.ForeignKey(Product, on_delete=models.SET_NULL, null=True, blank=True, related_name='sales')
+    product_name = models.CharField(max_length=200, blank=True, default='')
+    product_barcode = models.CharField(max_length=100, blank=True, default='')
     variant_name = models.CharField(max_length=150, blank=True, default='')
     quantity_sold = models.PositiveIntegerField(default=1)
     unit_price = models.DecimalField(max_digits=10, decimal_places=2)
@@ -149,5 +151,28 @@ class Sale(models.Model):
     class Meta:
         ordering = ['-sold_at']
 
+    @property
+    def display_product_name(self):
+        if self.product:
+            return self.product.name
+        return self.product_name or 'Deleted Product'
+
     def __str__(self):
-        return f"{self.product.name} ({self.variant_name}) x{self.quantity_sold}"
+        return f"{self.display_product_name} ({self.variant_name}) x{self.quantity_sold}"
+
+
+class DeletedProductLog(models.Model):
+    barcode = models.CharField(max_length=100, blank=True, default='')
+    name = models.CharField(max_length=200)
+    category = models.CharField(max_length=100, blank=True, default='')
+    price = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    last_stock = models.PositiveIntegerField(default=0)
+    units_sold = models.PositiveIntegerField(default=0)
+    total_sales = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    deleted_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-deleted_at']
+
+    def __str__(self):
+        return f"{self.barcode} - {self.name} (Deleted {self.deleted_at:%Y-%m-%d})"

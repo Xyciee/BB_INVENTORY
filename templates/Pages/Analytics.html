@@ -377,9 +377,354 @@
 
     .badge-out { background: #fee2e2; color: #b91c1c; }
     .badge-low { background: #fef3c7; color: #b45309; }
+    .badge-healthy { background: #ecfdf5; color: #047857; }
+
+    /* Product Sales & Stock Summary Section */
+    .summary-section-card {
+        background: #ffffff;
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 24px;
+        box-shadow: var(--shadow-sm);
+    }
+
+    .summary-header-controls {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+    }
+
+    .summary-search-input {
+        padding: 8px 14px;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        font-size: 0.84rem;
+        min-width: 240px;
+        color: var(--text-main);
+        background: #f8fafc;
+        outline: none;
+        transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .summary-search-input:focus {
+        border-color: #2563eb;
+        background: #ffffff;
+    }
+
+    .summary-totals-strip {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 12px;
+        margin-bottom: 20px;
+    }
+
+    .summary-total-box {
+        background: #f8fafc;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 14px 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+    }
+
+    .summary-total-box.highlight-sales {
+        background: #ecfdf5;
+        border-color: #a7f3d0;
+    }
+
+    .summary-total-label {
+        font-size: 0.72rem;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        color: var(--text-muted);
+    }
+
+    .summary-total-value {
+        font-size: 1.3rem;
+        font-weight: 800;
+        color: var(--text-main);
+        letter-spacing: -0.01em;
+    }
+
+    .summary-total-box.highlight-sales .summary-total-value {
+        color: #059669;
+    }
+
+    .summary-total-sub {
+        font-size: 0.74rem;
+        color: var(--text-muted);
+        font-weight: 600;
+    }
+
+    .summary-table-wrap {
+        overflow-x: auto;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+    }
+
+    .summary-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.85rem;
+    }
+
+    .summary-table thead th {
+        text-align: left;
+        padding: 12px 14px;
+        font-size: 0.72rem;
+        font-weight: 800;
+        color: var(--text-muted);
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        background: #f8fafc;
+        border-bottom: 1px solid var(--border);
+        white-space: nowrap;
+    }
+
+    .summary-table tbody td {
+        padding: 12px 14px;
+        border-bottom: 1px solid #f1f5f9;
+        vertical-align: middle;
+    }
+
+    .summary-table tbody tr:hover {
+        background: #f8fafc;
+    }
+
+    .summary-table tfoot td {
+        padding: 14px;
+        background: #0f172a;
+        color: #ffffff;
+        font-weight: 800;
+        font-size: 0.88rem;
+        border-top: 2px solid #0f172a;
+    }
+
+    .summary-barcode-pill {
+        display: inline-block;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 0.72rem;
+        color: #475569;
+        background: #f1f5f9;
+        padding: 2px 7px;
+        border-radius: 5px;
+        margin-top: 3px;
+    }
+
+    .btn-view-deleted {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 3px 10px;
+        margin-left: 6px;
+        font-size: 0.74rem;
+        font-weight: 700;
+        color: #1e293b;
+        background: #ffffff;
+        border: 1px solid #cbd5e1;
+        border-radius: 6px;
+        cursor: pointer;
+        transition: all 0.15s ease;
+    }
+
+    .btn-view-deleted:hover {
+        background: #0f172a;
+        color: #ffffff;
+        border-color: #0f172a;
+    }
+
+    /* Deleted Products Modal */
+    .deleted-modal-overlay {
+        position: fixed;
+        inset: 0;
+        background: rgba(15, 23, 42, 0.55);
+        backdrop-filter: blur(4px);
+        display: none;
+        align-items: center;
+        justify-content: center;
+        z-index: 9999;
+        padding: 20px;
+    }
+
+    .deleted-modal-overlay.active {
+        display: flex;
+    }
+
+    .deleted-modal-dialog {
+        background: #ffffff;
+        border-radius: 16px;
+        width: 100%;
+        max-width: 780px;
+        max-height: 85vh;
+        display: flex;
+        flex-direction: column;
+        box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.25);
+        overflow: hidden;
+        animation: modalPopIn 0.18s ease-out;
+    }
+
+    @keyframes modalPopIn {
+        from { opacity: 0; transform: scale(0.96) translateY(8px); }
+        to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    .deleted-modal-header {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 20px 24px;
+        border-bottom: 1px solid var(--border);
+        background: #f8fafc;
+    }
+
+    .deleted-modal-header h3 {
+        font-size: 1.1rem;
+        font-weight: 800;
+        color: #0f172a;
+        margin: 0;
+    }
+
+    .deleted-modal-header p {
+        font-size: 0.82rem;
+        color: var(--text-muted);
+        margin: 4px 0 0;
+    }
+
+    .deleted-modal-close {
+        background: #ffffff;
+        border: 1px solid var(--border);
+        width: 32px;
+        height: 32px;
+        border-radius: 8px;
+        font-size: 1.25rem;
+        line-height: 1;
+        color: var(--text-muted);
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .deleted-modal-close:hover {
+        background: #fee2e2;
+        color: #dc2626;
+        border-color: #fecaca;
+    }
+
+    .deleted-modal-body {
+        padding: 20px 24px;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+    }
+
+    .deleted-section-title {
+        font-size: 0.78rem;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        color: var(--text-muted);
+        margin-bottom: 10px;
+    }
+
+    .deleted-modal-footer {
+        padding: 14px 24px;
+        border-top: 1px solid var(--border);
+        display: flex;
+        justify-content: flex-end;
+        background: #f8fafc;
+    }
+
+    /* Daily Sales Summary Section */
+    .daily-day-row {
+        cursor: pointer;
+        transition: background 0.15s ease;
+    }
+
+    .daily-day-row:hover {
+        background: #f1f5f9 !important;
+    }
+
+    .daily-day-row.is-open {
+        background: #eff6ff !important;
+    }
+
+    .daily-detail-row {
+        display: none;
+        background: #f8fafc;
+    }
+
+    .daily-detail-row.is-open {
+        display: table-row;
+    }
+
+    .daily-detail-inner {
+        padding: 14px 18px;
+        background: #f8fafc;
+        border-left: 3px solid #2563eb;
+    }
+
+    .daily-subtable {
+        width: 100%;
+        border-collapse: collapse;
+        background: #ffffff;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        overflow: hidden;
+        font-size: 0.82rem;
+    }
+
+    .daily-subtable th {
+        text-align: left;
+        padding: 8px 12px;
+        font-size: 0.7rem;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.4px;
+        color: var(--text-muted);
+        background: #f1f5f9;
+        border-bottom: 1px solid var(--border);
+    }
+
+    .daily-subtable td {
+        padding: 8px 12px;
+        border-bottom: 1px solid #f1f5f9;
+    }
+
+    .daily-subtable tr:last-child td {
+        border-bottom: none;
+    }
+
+    .btn-toggle-day {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 4px 10px;
+        font-size: 0.75rem;
+        font-weight: 700;
+        color: #1e293b;
+        background: #ffffff;
+        border: 1px solid #cbd5e1;
+        border-radius: 7px;
+        cursor: pointer;
+        transition: all 0.15s ease;
+    }
+
+    .btn-toggle-day:hover,
+    .daily-day-row.is-open .btn-toggle-day {
+        background: #0f172a;
+        color: #ffffff;
+        border-color: #0f172a;
+    }
 
     @media (max-width: 1024px) {
-        .kpi-metrics-grid {
+        .kpi-metrics-grid,
+        .summary-totals-strip {
             grid-template-columns: repeat(2, 1fr);
         }
         .charts-grid-two,
@@ -389,7 +734,8 @@
     }
 
     @media (max-width: 640px) {
-        .kpi-metrics-grid {
+        .kpi-metrics-grid,
+        .summary-totals-strip {
             grid-template-columns: 1fr;
         }
     }
@@ -617,6 +963,373 @@
             </div>
         </div>
     </div>
+
+    <!-- Daily Sales Summary (By Day) Section -->
+    <div class="summary-section-card" style="margin-bottom: 24px;">
+        <div class="chart-card-header" style="flex-wrap: wrap;">
+            <div>
+                <div class="chart-card-title">
+                    <span>📅 Daily Sales Summary (By Day)</span>
+                    <span class="chart-card-badge">{{ period_label }}</span>
+                </div>
+                <p style="font-size: 0.82rem; color: var(--text-muted); margin-top: 4px;">
+                    Click any date to view every product sold and its exact sales breakdown for that day.
+                </p>
+            </div>
+            {% if daily_sales_summary %}
+            <div class="summary-header-controls">
+                <button type="button" class="btn-export-report" id="toggleAllDaysBtn" onclick="toggleAllDailyRows()">
+                    <span>▾ Expand All Days</span>
+                </button>
+                <button type="button" class="btn-export-report" onclick="exportDailySummaryCSV()">
+                    <span>⬇️ Export Daily CSV</span>
+                </button>
+            </div>
+            {% endif %}
+        </div>
+
+        {% if daily_sales_summary %}
+        <div class="summary-table-wrap">
+            <table class="summary-table" id="dailySalesSummaryTable">
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th style="text-align: center;">Orders</th>
+                        <th style="text-align: center;">Unique Products</th>
+                        <th style="text-align: center;">Total Units Sold</th>
+                        <th style="text-align: right;">Total Daily Sales</th>
+                        <th style="text-align: right; width: 130px;">Breakdown</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for day in daily_sales_summary %}
+                    <tr class="daily-day-row js-daily-day-row" data-day-id="day-{{ forloop.counter }}" onclick="toggleDailyRow('day-{{ forloop.counter }}')">
+                        <td>
+                            <div class="ranking-prod-name">{{ day.date_label }}</div>
+                        </td>
+                        <td style="text-align: center; font-weight: 700; color: var(--text-secondary);">
+                            {{ day.orders_count }} order{{ day.orders_count|pluralize }}
+                        </td>
+                        <td style="text-align: center; font-weight: 700; color: var(--text-secondary);">
+                            {{ day.unique_products_count }} item{{ day.unique_products_count|pluralize }}
+                        </td>
+                        <td style="text-align: center; font-weight: 800; color: #0f172a;">
+                            {{ day.total_units }} pcs
+                        </td>
+                        <td style="text-align: right; font-weight: 800; color: #059669;">
+                            &#8369;{{ day.total_sales|floatformat:2 }}
+                        </td>
+                        <td style="text-align: right;">
+                            <button type="button" class="btn-toggle-day" id="btn-day-{{ forloop.counter }}" onclick="event.stopPropagation(); toggleDailyRow('day-{{ forloop.counter }}')">
+                                View Items ▾
+                            </button>
+                        </td>
+                    </tr>
+                    <tr class="daily-detail-row js-daily-detail-row" id="detail-day-{{ forloop.counter }}">
+                        <td colspan="6" style="padding: 0;">
+                            <div class="daily-detail-inner">
+                                <div style="font-size: 0.76rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.4px; color: #1e40af; margin-bottom: 8px;">
+                                    Products Sold on {{ day.date_label }}
+                                </div>
+                                <table class="daily-subtable">
+                                    <thead>
+                                        <tr>
+                                            <th style="width: 40px; text-align: center;">#</th>
+                                            <th>Product &amp; Master Code</th>
+                                            <th style="text-align: right;">Unit Price</th>
+                                            <th style="text-align: center;">Qty Sold</th>
+                                            <th style="text-align: right;">Sales Subtotal</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for prod in day.products %}
+                                        <tr class="js-daily-export-item"
+                                            data-date="{{ day.date_iso }}"
+                                            data-name="{{ prod.name }}"
+                                            data-barcode="{{ prod.barcode }}"
+                                            data-price="{{ prod.unit_price|floatformat:2 }}"
+                                            data-qty="{{ prod.qty }}"
+                                            data-sales="{{ prod.sales|floatformat:2 }}">
+                                            <td style="text-align: center; color: var(--text-muted); font-weight: 700;">{{ forloop.counter }}</td>
+                                            <td>
+                                                <div style="font-weight: 700; color: #0f172a;">
+                                                    {{ prod.name }}
+                                                    {% if prod.is_deleted %}
+                                                    <span class="risk-item-badge badge-out" style="margin-left: 6px; font-size: 0.68rem;">Deleted</span>
+                                                    {% endif %}
+                                                </div>
+                                                {% if prod.barcode %}
+                                                <span class="summary-barcode-pill">{{ prod.barcode }}</span>
+                                                {% endif %}
+                                            </td>
+                                            <td style="text-align: right; color: var(--text-secondary); font-weight: 600;">&#8369;{{ prod.unit_price|floatformat:2 }}</td>
+                                            <td style="text-align: center; font-weight: 800; color: #0f172a;">{{ prod.qty }} pcs</td>
+                                            <td style="text-align: right; font-weight: 800; color: #059669;">&#8369;{{ prod.sales|floatformat:2 }}</td>
+                                        </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+                <tfoot>
+                    <tr>
+                        <td>GRAND TOTAL ({{ daily_summary_total_days }} day{{ daily_summary_total_days|pluralize }})</td>
+                        <td style="text-align: center;">{{ daily_summary_total_orders }} orders</td>
+                        <td></td>
+                        <td style="text-align: center;">{{ daily_summary_total_units }} pcs</td>
+                        <td style="text-align: right; color: #34d399;">&#8369;{{ daily_summary_total_sales|floatformat:2 }}</td>
+                        <td></td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+        {% else %}
+        <div style="text-align: center; padding: 36px 16px; color: var(--text-muted); font-size: 0.9rem; border: 1px dashed var(--border); border-radius: 12px;">
+            No daily sales recorded in this period yet.
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Full Per-Product Sales & Stock Summary Section -->
+    <div class="summary-section-card">
+        <div class="chart-card-header" style="flex-wrap: wrap;">
+            <div>
+                <div class="chart-card-title">
+                    <span>📋 Product Sales &amp; Stock Summary</span>
+                    <span class="chart-card-badge">{{ period_label }}</span>
+                </div>
+                <p style="font-size: 0.82rem; color: var(--text-muted); margin-top: 4px;">
+                    Complete breakdown of every sold product with units sold, remaining stocks, and total sales revenue.
+                </p>
+            </div>
+            <div class="summary-header-controls">
+                <input type="search" id="productSummarySearch" class="summary-search-input"
+                    placeholder="Filter by product, master code, or category...">
+                {% if deleted_products_log or unlinked_orders_detail %}
+                <button type="button" class="btn-export-report" onclick="openDeletedProductsModal()">
+                    <span>🗑️ View Deleted Products</span>
+                </button>
+                {% endif %}
+                {% if product_sales_summary %}
+                <button type="button" class="btn-export-report" onclick="exportProductSummaryCSV()">
+                    <span>⬇️ Export CSV</span>
+                </button>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Totals Strip for All Sold Products -->
+        <div class="summary-totals-strip">
+            <div class="summary-total-box">
+                <span class="summary-total-label">Products Sold</span>
+                <span class="summary-total-value">{{ sold_summary_product_count }} <span style="font-size: 0.85rem; font-weight: 600; color: var(--text-muted);">items</span></span>
+                <span class="summary-total-sub">Unique products with sales</span>
+            </div>
+            <div class="summary-total-box">
+                <span class="summary-total-label">Total Units Sold</span>
+                <span class="summary-total-value">{{ sold_summary_total_units }} <span style="font-size: 0.85rem; font-weight: 600; color: var(--text-muted);">pcs</span></span>
+                <span class="summary-total-sub">Combined quantity sold</span>
+            </div>
+            <div class="summary-total-box">
+                <span class="summary-total-label">Total Remaining Stocks</span>
+                <span class="summary-total-value">{{ sold_summary_total_stocks }} <span style="font-size: 0.85rem; font-weight: 600; color: var(--text-muted);">pcs</span></span>
+                <span class="summary-total-sub">On-hand stock of sold items ({{ total_inventory_stock_all }} pcs storewide)</span>
+            </div>
+            <div class="summary-total-box highlight-sales">
+                <span class="summary-total-label" style="color: #047857;">Total Sales (All Sold)</span>
+                <span class="summary-total-value">&#8369;{{ sold_summary_total_sales|floatformat:2 }}</span>
+                <span class="summary-total-sub" style="color: #065f46;">Gross sales across all sold products</span>
+            </div>
+        </div>
+
+        {% if product_sales_summary %}
+        <div class="summary-table-wrap">
+            <table class="summary-table" id="productSalesSummaryTable">
+                <thead>
+                    <tr>
+                        <th style="width: 48px; text-align: center;">#</th>
+                        <th>Product &amp; Master Code</th>
+                        <th>Category</th>
+                        <th style="text-align: right;">Unit Price</th>
+                        <th style="text-align: center;">Units Sold</th>
+                        <th style="text-align: center;">Remaining Stock</th>
+                        <th style="text-align: right;">Total Sales</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in product_sales_summary %}
+                    <tr class="js-summary-row"
+                        data-search="{{ item.name|lower }} {{ item.barcode|lower }} {{ item.category|lower }}"
+                        data-name="{{ item.name }}"
+                        data-barcode="{{ item.barcode }}"
+                        data-category="{{ item.category }}"
+                        data-price="{{ item.price|floatformat:2 }}"
+                        data-sold="{{ item.units_sold }}"
+                        data-stock="{{ item.current_stock }}"
+                        data-sales="{{ item.revenue|floatformat:2 }}">
+                        <td style="text-align: center; font-weight: 700; color: var(--text-muted);">{{ forloop.counter }}</td>
+                        <td>
+                            <div class="ranking-prod-name">{{ item.name }}</div>
+                            {% if item.barcode %}
+                            <span class="summary-barcode-pill">{{ item.barcode }}</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <span style="font-size: 0.8rem; font-weight: 600; color: var(--text-secondary);">{{ item.category }}</span>
+                        </td>
+                        <td style="text-align: right; font-weight: 600; color: var(--text-secondary);">
+                            &#8369;{{ item.price|floatformat:2 }}
+                        </td>
+                        <td style="text-align: center; font-weight: 800; color: #0f172a;">
+                            {{ item.units_sold }} pcs
+                        </td>
+                        <td style="text-align: center;">
+                            {% if item.is_deleted %}
+                                <span class="risk-item-badge badge-out">Deleted</span>
+                                <button type="button" class="btn-view-deleted" onclick="openDeletedProductsModal()">
+                                    👁️ View
+                                </button>
+                            {% elif item.current_stock <= 0 %}
+                                <span class="risk-item-badge badge-out">0 pcs (Out)</span>
+                            {% elif item.current_stock <= 5 %}
+                                <span class="risk-item-badge badge-low">{{ item.current_stock }} pcs (Low)</span>
+                            {% else %}
+                                <span class="risk-item-badge badge-healthy">{{ item.current_stock }} pcs</span>
+                            {% endif %}
+                        </td>
+                        <td style="text-align: right; font-weight: 800; color: #059669;">
+                            &#8369;{{ item.revenue|floatformat:2 }}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+                <tfoot>
+                    <tr>
+                        <td colspan="4" id="summaryFootLabel">
+                            GRAND TOTAL ({{ sold_summary_product_count }} product{{ sold_summary_product_count|pluralize }})
+                        </td>
+                        <td style="text-align: center;" id="summaryFootSold">{{ sold_summary_total_units }} pcs</td>
+                        <td style="text-align: center;" id="summaryFootStock">{{ sold_summary_total_stocks }} pcs</td>
+                        <td style="text-align: right; color: #34d399;" id="summaryFootSales">&#8369;{{ sold_summary_total_sales|floatformat:2 }}</td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+        {% else %}
+        <div style="text-align: center; padding: 40px 16px; color: var(--text-muted); font-size: 0.9rem; border: 1px dashed var(--border); border-radius: 12px;">
+            No product sales recorded in this period yet.
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- ================= DELETED PRODUCTS MODAL ================= -->
+<div class="deleted-modal-overlay" id="deletedProductsModal">
+    <div class="deleted-modal-dialog">
+        <div class="deleted-modal-header">
+            <div>
+                <h3>🗑️ Deleted Products List</h3>
+                <p>Products removed from Inventory and affected historical sales records.</p>
+            </div>
+            <button type="button" class="deleted-modal-close" onclick="closeDeletedProductsModal()">&times;</button>
+        </div>
+
+        <div class="deleted-modal-body">
+            <!-- Section 1: Tracked Deleted Products -->
+            <div>
+                <div class="deleted-section-title">Deleted Products Log ({{ deleted_products_log|length }})</div>
+                {% if deleted_products_log %}
+                <div class="summary-table-wrap">
+                    <table class="summary-table">
+                        <thead>
+                            <tr>
+                                <th>Product &amp; Master Code</th>
+                                <th>Category</th>
+                                <th style="text-align: right;">Price</th>
+                                <th style="text-align: center;">Units Sold</th>
+                                <th style="text-align: right;">Total Sales</th>
+                                <th style="text-align: right;">Deleted On</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for d in deleted_products_log %}
+                            <tr>
+                                <td>
+                                    <div class="ranking-prod-name">{{ d.name }}</div>
+                                    {% if d.barcode %}
+                                    <span class="summary-barcode-pill">{{ d.barcode }}</span>
+                                    {% endif %}
+                                </td>
+                                <td><span style="font-size: 0.8rem; color: var(--text-secondary);">{{ d.category|default:"—" }}</span></td>
+                                <td style="text-align: right; font-weight: 600;">&#8369;{{ d.price|floatformat:2 }}</td>
+                                <td style="text-align: center; font-weight: 700;">{{ d.units_sold }} pcs</td>
+                                <td style="text-align: right; font-weight: 800; color: #059669;">&#8369;{{ d.total_sales|floatformat:2 }}</td>
+                                <td style="text-align: right; font-size: 0.78rem; color: var(--text-muted); white-space: nowrap;">
+                                    {{ d.deleted_at|date:"M d, Y h:i A" }}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div style="padding: 16px; background: #f8fafc; border: 1px dashed var(--border); border-radius: 10px; font-size: 0.84rem; color: var(--text-muted); text-align: center;">
+                    No newly deleted products recorded yet. Any product deleted from Inventory will automatically appear here.
+                </div>
+                {% endif %}
+            </div>
+
+            <!-- Section 2: Historical Orders with Previously Deleted Items -->
+            {% if unlinked_orders_detail %}
+            <div>
+                <div class="deleted-section-title">
+                    Historical Orders with Previously Removed Items ({{ unlinked_units_sold }} pcs &bull; &#8369;{{ unlinked_sales_amount|floatformat:2 }})
+                </div>
+                <div style="font-size: 0.8rem; color: #92400e; background: #fffbeb; border: 1px solid #fde68a; border-radius: 10px; padding: 10px 14px; margin-bottom: 12px;">
+                    These orders had product line items removed before deletion tracking was enabled.
+                </div>
+                <div class="summary-table-wrap">
+                    <table class="summary-table">
+                        <thead>
+                            <tr>
+                                <th>Order Number</th>
+                                <th>Customer</th>
+                                <th>Date</th>
+                                <th style="text-align: center;">Removed Qty</th>
+                                <th style="text-align: right;">Removed Sales</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for uo in unlinked_orders_detail %}
+                            <tr>
+                                <td style="font-weight: 700; color: #0f172a;">#{{ uo.order_number }}</td>
+                                <td>{{ uo.customer_name }}</td>
+                                <td style="font-size: 0.8rem; color: var(--text-muted);">{{ uo.created_at|date:"M d, Y h:i A" }}</td>
+                                <td style="text-align: center; font-weight: 800;">{{ uo.missing_qty }} pcs</td>
+                                <td style="text-align: right; font-weight: 800; color: #dc2626;">&#8369;{{ uo.missing_amount|floatformat:2 }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                        <tfoot>
+                            <tr>
+                                <td colspan="3">TOTAL REMOVED ITEMS</td>
+                                <td style="text-align: center;">{{ unlinked_units_sold }} pcs</td>
+                                <td style="text-align: right; color: #fca5a5;">&#8369;{{ unlinked_sales_amount|floatformat:2 }}</td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+
+        <div class="deleted-modal-footer">
+            <button type="button" class="btn-export-report" onclick="closeDeletedProductsModal()">Close</button>
+        </div>
+    </div>
 </div>
 
 <!-- Chart.js Initialization Script -->
@@ -747,6 +1460,185 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         });
     }
+
+    // 3. Live Search Filter for Product Sales & Stock Summary
+    const summarySearchInput = document.getElementById('productSummarySearch');
+    if (summarySearchInput) {
+        summarySearchInput.addEventListener('input', function () {
+            const query = this.value.trim().toLowerCase();
+            const rows = document.querySelectorAll('.js-summary-row');
+            let visibleCount = 0;
+            let totalSold = 0;
+            let totalStock = 0;
+            let totalSales = 0;
+
+            rows.forEach(function (row) {
+                const haystack = row.getAttribute('data-search') || '';
+                const match = !query || haystack.includes(query);
+                row.style.display = match ? '' : 'none';
+                if (match) {
+                    visibleCount += 1;
+                    totalSold += parseInt(row.getAttribute('data-sold') || '0', 10);
+                    totalStock += parseInt(row.getAttribute('data-stock') || '0', 10);
+                    totalSales += parseFloat(row.getAttribute('data-sales') || '0');
+                }
+            });
+
+            const footLabel = document.getElementById('summaryFootLabel');
+            const footSold = document.getElementById('summaryFootSold');
+            const footStock = document.getElementById('summaryFootStock');
+            const footSales = document.getElementById('summaryFootSales');
+
+            if (footLabel) {
+                const labelPrefix = query ? 'FILTERED TOTAL' : 'GRAND TOTAL';
+                footLabel.textContent = labelPrefix + ' (' + visibleCount + (visibleCount === 1 ? ' product)' : ' products)');
+            }
+            if (footSold) footSold.textContent = totalSold + ' pcs';
+            if (footStock) footStock.textContent = totalStock + ' pcs';
+            if (footSales) footSales.innerHTML = '&#8369;' + totalSales.toFixed(2);
+        });
+    }
 });
+
+function toggleDailyRow(dayId) {
+    const detailRow = document.getElementById('detail-' + dayId);
+    const dayRow = document.querySelector('.js-daily-day-row[data-day-id="' + dayId + '"]');
+    const btn = document.getElementById('btn-' + dayId);
+    if (!detailRow) return;
+
+    const isOpen = detailRow.classList.toggle('is-open');
+    if (dayRow) dayRow.classList.toggle('is-open', isOpen);
+    if (btn) btn.textContent = isOpen ? 'Hide Items ▴' : 'View Items ▾';
+}
+
+function toggleAllDailyRows() {
+    const detailRows = document.querySelectorAll('.js-daily-detail-row');
+    const toggleBtn = document.getElementById('toggleAllDaysBtn');
+    if (!detailRows.length) return;
+
+    const anyClosed = Array.from(detailRows).some(function (r) { return !r.classList.contains('is-open'); });
+    detailRows.forEach(function (detailRow) {
+        const dayId = detailRow.id.replace('detail-', '');
+        const dayRow = document.querySelector('.js-daily-day-row[data-day-id="' + dayId + '"]');
+        const btn = document.getElementById('btn-' + dayId);
+        detailRow.classList.toggle('is-open', anyClosed);
+        if (dayRow) dayRow.classList.toggle('is-open', anyClosed);
+        if (btn) btn.textContent = anyClosed ? 'Hide Items ▴' : 'View Items ▾';
+    });
+
+    if (toggleBtn) {
+        toggleBtn.innerHTML = anyClosed ? '<span>▴ Collapse All Days</span>' : '<span>▾ Expand All Days</span>';
+    }
+}
+
+function exportDailySummaryCSV() {
+    const itemRows = document.querySelectorAll('.js-daily-export-item');
+    if (!itemRows.length) return;
+
+    const csvLines = [['Date', 'Product Name', 'Master Code', 'Unit Price', 'Qty Sold', 'Daily Sales']];
+    let grandQty = 0;
+    let grandSales = 0;
+
+    itemRows.forEach(function (row) {
+        const dt = row.getAttribute('data-date') || '';
+        const name = row.getAttribute('data-name') || '';
+        const barcode = row.getAttribute('data-barcode') || '';
+        const price = row.getAttribute('data-price') || '0.00';
+        const qty = parseInt(row.getAttribute('data-qty') || '0', 10);
+        const sales = parseFloat(row.getAttribute('data-sales') || '0');
+
+        grandQty += qty;
+        grandSales += sales;
+        csvLines.push([dt, name, barcode, price, qty, sales.toFixed(2)]);
+    });
+
+    csvLines.push(['GRAND TOTAL', '', '', '', grandQty, grandSales.toFixed(2)]);
+
+    const csvContent = csvLines.map(function (cols) {
+        return cols.map(function (val) {
+            const str = String(val).replace(/"/g, '""');
+            return '"' + str + '"';
+        }).join(',');
+    }).join('\r\n');
+
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'daily_sales_summary_{{ period }}.csv';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+}
+
+function openDeletedProductsModal() {
+    const modal = document.getElementById('deletedProductsModal');
+    if (modal) modal.classList.add('active');
+}
+
+function closeDeletedProductsModal() {
+    const modal = document.getElementById('deletedProductsModal');
+    if (modal) modal.classList.remove('active');
+}
+
+document.addEventListener('click', function (e) {
+    const modal = document.getElementById('deletedProductsModal');
+    if (modal && e.target === modal) {
+        closeDeletedProductsModal();
+    }
+});
+
+document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') {
+        closeDeletedProductsModal();
+    }
+});
+
+function exportProductSummaryCSV() {
+    const rows = document.querySelectorAll('.js-summary-row');
+    if (!rows.length) return;
+
+    const csvLines = [['Product Name', 'Master Code', 'Category', 'Unit Price', 'Units Sold', 'Remaining Stock', 'Total Sales']];
+    let grandSold = 0;
+    let grandStock = 0;
+    let grandSales = 0;
+
+    rows.forEach(function (row) {
+        if (row.style.display === 'none') return;
+        const name = row.getAttribute('data-name') || '';
+        const barcode = row.getAttribute('data-barcode') || '';
+        const category = row.getAttribute('data-category') || '';
+        const price = row.getAttribute('data-price') || '0.00';
+        const sold = parseInt(row.getAttribute('data-sold') || '0', 10);
+        const stock = parseInt(row.getAttribute('data-stock') || '0', 10);
+        const sales = parseFloat(row.getAttribute('data-sales') || '0');
+
+        grandSold += sold;
+        grandStock += stock;
+        grandSales += sales;
+
+        csvLines.push([name, barcode, category, price, sold, stock, sales.toFixed(2)]);
+    });
+
+    csvLines.push(['GRAND TOTAL', '', '', '', grandSold, grandStock, grandSales.toFixed(2)]);
+
+    const csvContent = csvLines.map(function (cols) {
+        return cols.map(function (val) {
+            const str = String(val).replace(/"/g, '""');
+            return '"' + str + '"';
+        }).join(',');
+    }).join('\r\n');
+
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'product_sales_summary_{{ period }}.csv';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+}
 </script>
 {% endblock %}

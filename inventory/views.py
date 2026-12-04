@@ -13,7 +13,7 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.db.models import Sum, Q, Count, Avg, Max, Min
 from django.utils import timezone
 from django.utils.text import slugify
-from .models import Product, ProductVariant, Sale, SalesOrder, Category
+from .models import Product, ProductVariant, Sale, SalesOrder, Category, DeletedProductLog
 
 
 def detect_category(name):
@@ -373,7 +373,9 @@ def analytics_dashboard_view(request):
     # 1. Primary KPIs
     total_revenue = orders_qs.aggregate(total=Sum('total_amount'))['total'] or Decimal('0.00')
     total_orders = orders_qs.count()
-    total_units_sold = sales_qs.aggregate(total=Sum('quantity_sold'))['total'] or 0
+    orders_total_items = orders_qs.aggregate(total=Sum('total_items'))['total'] or 0
+    sales_units_sold = sales_qs.aggregate(total=Sum('quantity_sold'))['total'] or 0
+    total_units_sold = max(orders_total_items, sales_units_sold)
     avg_order_value = (total_revenue / total_orders) if total_orders > 0 else Decimal('0.00')
 
     # All-time stats for benchmark comparison
@@ -439,38 +441,197 @@ def analytics_dashboard_view(request):
         category_revenue.append(float(cat_rev))
         category_units.append(cat_qty)
 
-    # 5. Top 5 Best-Selling Products Ranking
-    top_products_qs = (
-        sales_qs.values('product__id', 'product__name', 'product__category', 'product__price')
+    # 5. Full Product Sales & Stock Summary (All Sold Products in Period)
+    sold_products_qs = (
+        sales_qs.values('product__id', 'product__name', 'product__barcode', 'product__category', 'product__price', 'product_name', 'product_barcode')
         .annotate(
             units_sold=Sum('quantity_sold'),
             revenue=Sum('total_amount'),
             transactions=Count('id')
         )
-        .order_by('-units_sold')[:6]
+        .order_by('-revenue', '-units_sold')
     )
-    top_products = []
-    for item in top_products_qs:
-        prod_obj = Product.objects.filter(id=item['product__id']).first()
+    sold_product_ids = [item['product__id'] for item in sold_products_qs if item['product__id'] is not None]
+    products_map = Product.objects.prefetch_related('variants').in_bulk(sold_product_ids)
+
+    product_sales_summary = []
+    sold_summary_total_units = 0
+    sold_summary_total_stocks = 0
+    sold_summary_total_sales = Decimal('0.00')
+
+    for item in sold_products_qs:
+        prod_obj = products_map.get(item['product__id']) if item['product__id'] else None
+        is_deleted = prod_obj is None
         stock = prod_obj.total_stock if prod_obj else 0
         img = prod_obj.display_image if prod_obj else ''
-        cat_display = prod_obj.category_display if prod_obj else item['product__category']
-        top_products.append({
-            'name': item['product__name'],
+        cat_display = prod_obj.category_display if prod_obj else 'Removed from Inventory'
+        units_sold = item['units_sold'] or 0
+        revenue_val = item['revenue'] or Decimal('0.00')
+        unit_price = prod_obj.selling_price if prod_obj else (revenue_val / units_sold if units_sold > 0 else Decimal('0.00'))
+        prod_name = item['product__name'] or item['product_name'] or 'Deleted Product'
+        prod_barcode = item['product__barcode'] or item['product_barcode'] or 'N/A'
+
+        sold_summary_total_units += units_sold
+        sold_summary_total_stocks += stock
+        sold_summary_total_sales += revenue_val
+
+        product_sales_summary.append({
+            'id': item['product__id'],
+            'name': prod_name,
+            'barcode': prod_barcode,
             'category': cat_display,
-            'units_sold': item['units_sold'],
-            'revenue': float(item['revenue']),
-            'price': float(item['product__price']),
+            'units_sold': units_sold,
+            'transactions': item['transactions'] or 0,
+            'revenue': float(revenue_val),
+            'price': float(unit_price),
             'current_stock': stock,
             'image': img,
+            'is_deleted': is_deleted,
         })
 
+    # Reconcile any historical order revenue whose product line items were previously deleted
+    unlinked_sales_amount = total_revenue - sold_summary_total_sales
+    unlinked_units_sold = max(0, orders_total_items - sold_summary_total_units)
+    unlinked_orders_detail = []
+    if unlinked_sales_amount > Decimal('0.00') or unlinked_units_sold > 0:
+        for ord_obj in orders_qs.prefetch_related('items').all():
+            items_sum = sum((itm.total_amount for itm in ord_obj.items.all()), Decimal('0.00'))
+            items_qty = sum((itm.quantity_sold for itm in ord_obj.items.all()), 0)
+            diff_amt = ord_obj.total_amount - items_sum
+            diff_qty = max(0, ord_obj.total_items - items_qty)
+            if diff_amt > Decimal('0.00') or diff_qty > 0:
+                unlinked_orders_detail.append({
+                    'order_number': ord_obj.order_number,
+                    'customer_name': ord_obj.customer_name or 'Walk-in Customer',
+                    'created_at': ord_obj.created_at,
+                    'missing_qty': diff_qty,
+                    'missing_amount': float(diff_amt),
+                })
+
+        avg_unlinked_price = (unlinked_sales_amount / unlinked_units_sold) if unlinked_units_sold > 0 else Decimal('0.00')
+        product_sales_summary.append({
+            'id': None,
+            'name': 'Previously Deleted Product(s)',
+            'barcode': 'REMOVED',
+            'category': 'Removed from Inventory',
+            'units_sold': unlinked_units_sold,
+            'transactions': len(unlinked_orders_detail),
+            'revenue': float(unlinked_sales_amount),
+            'price': float(avg_unlinked_price),
+            'current_stock': 0,
+            'image': '',
+            'is_deleted': True,
+        })
+        sold_summary_total_units += unlinked_units_sold
+        sold_summary_total_sales += unlinked_sales_amount
+
+    deleted_products_log = DeletedProductLog.objects.all()
+
+    # 5b. Daily Sales Summary (Grouped by Day with Per-Product Breakdown)
+    daily_map = {}
+    for ord_obj in orders_qs.prefetch_related('items__product').order_by('-created_at'):
+        day = ord_obj.created_at.date()
+        if day not in daily_map:
+            daily_map[day] = {
+                'date': day,
+                'date_iso': day.strftime('%Y-%m-%d'),
+                'date_label': day.strftime('%a, %b %d, %Y'),
+                'orders_count': 0,
+                'total_units': 0,
+                'total_sales': Decimal('0.00'),
+                'products_map': {},
+            }
+        bucket = daily_map[day]
+        bucket['orders_count'] += 1
+        bucket['total_units'] += ord_obj.total_items
+        bucket['total_sales'] += ord_obj.total_amount
+
+        ord_items_sum = Decimal('0.00')
+        ord_items_qty = 0
+        for itm in ord_obj.items.all():
+            ord_items_sum += itm.total_amount
+            ord_items_qty += itm.quantity_sold
+            prod_name = itm.display_product_name
+            prod_barcode = (itm.product.barcode if itm.product else itm.product_barcode) or 'N/A'
+            p_key = f"id:{itm.product_id}" if itm.product_id else f"del:{prod_name}:{prod_barcode}"
+            if p_key not in bucket['products_map']:
+                bucket['products_map'][p_key] = {
+                    'name': prod_name,
+                    'barcode': prod_barcode,
+                    'unit_price': float(itm.unit_price),
+                    'qty': 0,
+                    'sales': Decimal('0.00'),
+                    'is_deleted': itm.product_id is None,
+                }
+            bucket['products_map'][p_key]['qty'] += itm.quantity_sold
+            bucket['products_map'][p_key]['sales'] += itm.total_amount
+
+        diff_amt = ord_obj.total_amount - ord_items_sum
+        diff_qty = max(0, ord_obj.total_items - ord_items_qty)
+        if diff_amt > Decimal('0.00') or diff_qty > 0:
+            p_key = '__previously_deleted__'
+            if p_key not in bucket['products_map']:
+                bucket['products_map'][p_key] = {
+                    'name': 'Previously Deleted Product(s)',
+                    'barcode': 'REMOVED',
+                    'unit_price': float(diff_amt / diff_qty) if diff_qty > 0 else 0.0,
+                    'qty': 0,
+                    'sales': Decimal('0.00'),
+                    'is_deleted': True,
+                }
+            bucket['products_map'][p_key]['qty'] += diff_qty
+            bucket['products_map'][p_key]['sales'] += diff_amt
+
+    daily_sales_summary = []
+    daily_summary_total_orders = 0
+    daily_summary_total_units = 0
+    daily_summary_total_sales = Decimal('0.00')
+
+    for day in sorted(daily_map.keys(), reverse=True):
+        bucket = daily_map[day]
+        products_list = []
+        for p_entry in bucket['products_map'].values():
+            qty_val = p_entry['qty']
+            sales_val = p_entry['sales']
+            products_list.append({
+                'name': p_entry['name'],
+                'barcode': p_entry['barcode'],
+                'unit_price': float(sales_val / qty_val) if qty_val > 0 else p_entry['unit_price'],
+                'qty': qty_val,
+                'sales': float(sales_val),
+                'is_deleted': p_entry['is_deleted'],
+            })
+        products_list.sort(key=lambda x: (x['sales'], x['qty']), reverse=True)
+
+        daily_summary_total_orders += bucket['orders_count']
+        daily_summary_total_units += bucket['total_units']
+        daily_summary_total_sales += bucket['total_sales']
+
+        daily_sales_summary.append({
+            'date': bucket['date'],
+            'date_iso': bucket['date_iso'],
+            'date_label': bucket['date_label'],
+            'orders_count': bucket['orders_count'],
+            'unique_products_count': len(products_list),
+            'total_units': bucket['total_units'],
+            'total_sales': float(bucket['total_sales']),
+            'products': products_list,
+        })
+
+    # Top 6 Best-Selling Products Ranking (sorted by units sold)
+    top_products = sorted(
+        [p for p in product_sales_summary if not p['is_deleted']],
+        key=lambda x: (x['units_sold'], x['revenue']),
+        reverse=True
+    )[:6]
+
     # 6. Inventory Health & Low Stock Risk
-    all_products = Product.objects.all()
+    all_products = list(Product.objects.prefetch_related('variants').all())
     out_of_stock_count = sum(1 for p in all_products if p.total_stock <= 0)
     low_stock_count = sum(1 for p in all_products if 0 < p.total_stock <= 5)
     healthy_stock_count = sum(1 for p in all_products if p.total_stock > 5)
-    total_inventory_items = all_products.count()
+    total_inventory_items = len(all_products)
+    total_inventory_stock_all = sum(p.total_stock for p in all_products)
     stock_risk_items = [p for p in all_products if p.total_stock <= 5][:6]
 
     return render(request, 'Pages/Analytics.html', {
@@ -497,6 +658,21 @@ def analytics_dashboard_view(request):
         'category_revenue_json': json.dumps(category_revenue),
         'category_units_json': json.dumps(category_units),
         'top_products': top_products,
+        'product_sales_summary': product_sales_summary,
+        'sold_summary_product_count': len(product_sales_summary),
+        'sold_summary_total_units': sold_summary_total_units,
+        'sold_summary_total_stocks': sold_summary_total_stocks,
+        'sold_summary_total_sales': sold_summary_total_sales,
+        'total_inventory_stock_all': total_inventory_stock_all,
+        'deleted_products_log': deleted_products_log,
+        'unlinked_orders_detail': unlinked_orders_detail,
+        'unlinked_units_sold': unlinked_units_sold,
+        'unlinked_sales_amount': unlinked_sales_amount,
+        'daily_sales_summary': daily_sales_summary,
+        'daily_summary_total_days': len(daily_sales_summary),
+        'daily_summary_total_orders': daily_summary_total_orders,
+        'daily_summary_total_units': daily_summary_total_units,
+        'daily_summary_total_sales': daily_summary_total_sales,
         'out_of_stock_count': out_of_stock_count,
         'low_stock_count': low_stock_count,
         'healthy_stock_count': healthy_stock_count,
@@ -686,6 +862,8 @@ def void_sales_order(request, order_id):
             # Return sold items back to inventory stock
             for sale_item in order.items.select_related('product').all():
                 prod = sale_item.product
+                if not prod:
+                    continue
                 v_name = sale_item.variant_name
                 var_obj = prod.variants.filter(name=v_name).first() if v_name else None
                 if var_obj:
@@ -718,7 +896,7 @@ def export_sales_csv(request):
         items_desc = []
         for itm in o.items.all():
             v_info = f" ({itm.variant_name})" if itm.variant_name and itm.variant_name != 'Standard' else ""
-            items_desc.append(f"{itm.product.name}{v_info} x{itm.quantity_sold} @ \u20B1{itm.unit_price} = \u20B1{itm.total_amount}")
+            items_desc.append(f"{itm.display_product_name}{v_info} x{itm.quantity_sold} @ \u20B1{itm.unit_price} = \u20B1{itm.total_amount}")
         writer.writerow([
             o.order_number,
             o.created_at.strftime('%Y-%m-%d %H:%M:%S'),
@@ -937,6 +1115,8 @@ def checkout_api(request):
             Sale.objects.create(
                 order=sales_order,
                 product=product,
+                product_name=product.name,
+                product_barcode=product.barcode,
                 variant_name=variant_name,
                 quantity_sold=qty,
                 unit_price=unit_price,
@@ -994,10 +1174,25 @@ def delete_product(request, pk):
         try:
             product = get_object_or_404(Product, pk=pk)
             name = product.name
+            # Log deleted product details before removing from inventory
+            sales_agg = product.sales.aggregate(
+                qty=Sum('quantity_sold'),
+                rev=Sum('total_amount'),
+            )
+            DeletedProductLog.objects.create(
+                barcode=product.barcode,
+                name=product.name,
+                category=product.category_display,
+                price=product.selling_price,
+                last_stock=product.total_stock,
+                units_sold=sales_agg['qty'] or 0,
+                total_sales=sales_agg['rev'] or Decimal('0.00'),
+            )
+            # Preserve historical sales records by snapshotting product details before deletion
+            product.sales.update(product_name=product.name, product_barcode=product.barcode)
             product.variants.all().delete()
-            product.sales.all().delete()
             product.delete()
-            messages.success(request, f'Product "{name}" deleted successfully.')
+            messages.success(request, f'Product "{name}" deleted successfully. Historical sales records were preserved.')
         except Exception as e:
             messages.error(request, f'Error deleting product: {str(e)}')
     return redirect('inventory')
