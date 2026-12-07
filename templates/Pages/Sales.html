@@ -256,6 +256,164 @@
         border-color: #2563eb;
     }
 
+    /* Calendar Date Filter Popover */
+    .cal-filter-wrap {
+        position: relative;
+        display: inline-block;
+    }
+
+    .cal-trigger-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 9px 14px;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        font-size: 0.86rem;
+        font-weight: 700;
+        color: var(--text-main);
+        background: #ffffff;
+        cursor: pointer;
+        transition: all 0.15s ease;
+        white-space: nowrap;
+    }
+
+    .cal-trigger-btn:hover {
+        border-color: #94a3b8;
+        background: #f8fafc;
+    }
+
+    .cal-trigger-btn.has-filter {
+        border-color: #2563eb;
+        background: #eff6ff;
+        color: #1d4ed8;
+    }
+
+    .cal-popover {
+        position: absolute;
+        top: calc(100% + 8px);
+        right: 0;
+        width: 340px;
+        max-width: 92vw;
+        background: #ffffff;
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        box-shadow: 0 20px 40px -10px rgba(15, 23, 42, 0.2);
+        z-index: 500;
+        display: none;
+        padding: 16px;
+    }
+
+    .cal-popover.open {
+        display: block;
+    }
+
+    .cal-mode-tabs {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 4px;
+        background: #f1f5f9;
+        padding: 4px;
+        border-radius: 10px;
+        margin-bottom: 14px;
+    }
+
+    .cal-mode-tab {
+        padding: 7px 6px;
+        border: none;
+        border-radius: 7px;
+        background: transparent;
+        font-size: 0.74rem;
+        font-weight: 700;
+        color: var(--text-muted);
+        cursor: pointer;
+        transition: all 0.15s ease;
+        text-align: center;
+    }
+
+    .cal-mode-tab:hover {
+        color: var(--text-main);
+    }
+
+    .cal-mode-tab.active {
+        background: #0f172a;
+        color: #ffffff;
+        box-shadow: 0 2px 6px rgba(15, 23, 42, 0.18);
+    }
+
+    .cal-panel {
+        display: none;
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    .cal-panel.active {
+        display: flex;
+    }
+
+    .cal-field-label {
+        font-size: 0.73rem;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.4px;
+        color: var(--text-muted);
+        margin-bottom: 4px;
+        display: block;
+    }
+
+    .cal-input {
+        width: 100%;
+        padding: 9px 12px;
+        border: 1px solid var(--border);
+        border-radius: 9px;
+        font-size: 0.86rem;
+        font-weight: 600;
+        color: var(--text-main);
+        background: #f8fafc;
+        outline: none;
+        box-sizing: border-box;
+    }
+
+    .cal-input:focus {
+        border-color: #2563eb;
+        background: #ffffff;
+    }
+
+    .cal-quick-chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-top: 2px;
+    }
+
+    .cal-chip-btn {
+        padding: 5px 10px;
+        font-size: 0.74rem;
+        font-weight: 700;
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        background: #ffffff;
+        color: var(--text-secondary);
+        cursor: pointer;
+        transition: all 0.15s ease;
+    }
+
+    .cal-chip-btn:hover {
+        border-color: #2563eb;
+        color: #1d4ed8;
+        background: #eff6ff;
+    }
+
+    .cal-popover-footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-top: 16px;
+        padding-top: 12px;
+        border-top: 1px solid var(--border);
+    }
+
     /* Orders Table */
     .table-wrap {
         overflow-x: auto;
@@ -704,16 +862,33 @@
                 <span class="kpi-icon kpi-icon-emerald">💰</span>
             </div>
             <div class="kpi-value">&#8369;{{ total_revenue|floatformat:2 }}</div>
-            <div class="kpi-sub">All-time recorded sales</div>
+            <div class="kpi-sub">
+                {% if has_date_filter %}
+                    {{ date_filter_label }}{% if payment_filter != 'all' %} &bull; {{ payment_filter }}{% endif %}
+                {% elif payment_filter != 'all' %}
+                    All-time {{ payment_filter }} sales
+                {% else %}
+                    All-time recorded sales
+                {% endif %}
+            </div>
         </div>
 
         <div class="kpi-card">
+            {% if has_date_filter %}
+            <div class="kpi-header">
+                <span class="kpi-label">Average Order Value</span>
+                <span class="kpi-icon kpi-icon-blue">💳</span>
+            </div>
+            <div class="kpi-value">&#8369;{{ avg_order_value|floatformat:2 }}</div>
+            <div class="kpi-sub">Average spend per order ({{ date_filter_label }})</div>
+            {% else %}
             <div class="kpi-header">
                 <span class="kpi-label">Today's Revenue</span>
                 <span class="kpi-icon kpi-icon-blue">📅</span>
             </div>
             <div class="kpi-value">&#8369;{{ today_revenue|floatformat:2 }}</div>
             <div class="kpi-sub">{{ today_orders_count }} orders checked out today</div>
+            {% endif %}
         </div>
 
         <div class="kpi-card">
@@ -722,7 +897,13 @@
                 <span class="kpi-icon kpi-icon-purple">🧾</span>
             </div>
             <div class="kpi-value">{{ total_orders_count }} <span class="kpi-unit">orders</span></div>
-            <div class="kpi-sub">Complete customer sales orders</div>
+            <div class="kpi-sub">
+                {% if has_date_filter %}
+                    Orders in {{ date_filter_label }}
+                {% else %}
+                    Complete customer sales orders
+                {% endif %}
+            </div>
         </div>
 
         <div class="kpi-card">
@@ -731,7 +912,13 @@
                 <span class="kpi-icon kpi-icon-amber">🛍️</span>
             </div>
             <div class="kpi-value">{{ total_items_sold }} <span class="kpi-unit">pcs</span></div>
-            <div class="kpi-sub">Total product units dispensed</div>
+            <div class="kpi-sub">
+                {% if has_date_filter %}
+                    Units sold in {{ date_filter_label }}
+                {% else %}
+                    Total product units dispensed
+                {% endif %}
+            </div>
         </div>
     </div>
 
@@ -749,7 +936,7 @@
                 <a href="{% url 'analytics' %}" class="btn btn-primary">
                     <span>🛒 Open POS / Catalog</span>
                 </a>
-                <a href="{% url 'export_sales_csv' %}" class="btn btn-blue">
+                <a href="{% url 'export_sales_csv' %}?date_mode={{ date_mode }}&amp;single_date={{ single_date|default:'' }}&amp;start_date={{ start_date|default:'' }}&amp;end_date={{ end_date|default:'' }}&amp;month_filter={{ month_filter|default:'' }}&amp;custom_days={{ custom_days|default:'' }}&amp;payment={{ payment_filter }}&amp;q={{ search_query|default:'' }}" class="btn btn-blue">
                     <span>📊 Export Sales CSV</span>
                 </a>
                 <a href="{% url 'inventory' %}" class="btn btn-outline">
@@ -759,7 +946,9 @@
         </div>
 
         <!-- Filter & Search Toolbar -->
-        <form method="GET" action="{% url 'sales' %}" class="filter-bar">
+        <form method="GET" action="{% url 'sales' %}" class="filter-bar" id="salesFilterForm">
+            <input type="hidden" name="date_mode" id="dateModeInput" value="{{ date_mode|default:'all' }}">
+
             <div class="search-group">
                 <input
                     type="search"
@@ -769,20 +958,80 @@
                     value="{{ search_query|default:'' }}"
                 >
                 <button type="submit" class="btn btn-primary btn-sm">Search</button>
-                {% if search_query or date_filter != 'all' or payment_filter != 'all' %}
+                {% if search_query or has_date_filter or payment_filter != 'all' %}
                     <a href="{% url 'sales' %}" class="btn btn-outline btn-sm">Clear</a>
                 {% endif %}
             </div>
 
             <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
-                <!-- Date Filter -->
-                <select name="date" class="filter-select" onchange="this.form.submit()">
-                    <option value="all" {% if date_filter == 'all' %}selected{% endif %}>📅 All Dates</option>
-                    <option value="today" {% if date_filter == 'today' %}selected{% endif %}>Today</option>
-                    <option value="yesterday" {% if date_filter == 'yesterday' %}selected{% endif %}>Yesterday</option>
-                    <option value="this_week" {% if date_filter == 'this_week' %}selected{% endif %}>This Week</option>
-                    <option value="this_month" {% if date_filter == 'this_month' %}selected{% endif %}>This Month</option>
-                </select>
+                <!-- Calendar Date Filter Popover -->
+                <div class="cal-filter-wrap" id="calFilterWrap">
+                    <button type="button" class="cal-trigger-btn {% if has_date_filter %}has-filter{% endif %}" id="calTriggerBtn" onclick="toggleCalPopover()">
+                        <span>📅</span>
+                        <span>{{ date_filter_label|default:"All Dates" }}</span>
+                        <span style="font-size: 0.72rem; opacity: 0.7;">▾</span>
+                    </button>
+
+                    <div class="cal-popover" id="calPopover">
+                        <div class="cal-mode-tabs">
+                            <button type="button" class="cal-mode-tab {% if date_mode == 'day' or date_mode == 'all' %}active{% endif %}" data-mode="day" onclick="switchCalTab('day')">Day</button>
+                            <button type="button" class="cal-mode-tab {% if date_mode == 'range' %}active{% endif %}" data-mode="range" onclick="switchCalTab('range')">Range</button>
+                            <button type="button" class="cal-mode-tab {% if date_mode == 'month' %}active{% endif %}" data-mode="month" onclick="switchCalTab('month')">Month</button>
+                            <button type="button" class="cal-mode-tab {% if date_mode == 'custom_days' %}active{% endif %}" data-mode="custom_days" onclick="switchCalTab('custom_days')">Custom Days</button>
+                        </div>
+
+                        <!-- Panel 1: Specific Day -->
+                        <div class="cal-panel {% if date_mode == 'day' or date_mode == 'all' %}active{% endif %}" id="calPanelDay">
+                            <div>
+                                <label class="cal-field-label" for="singleDateInput">Pick a Date</label>
+                                <input type="date" name="single_date" id="singleDateInput" class="cal-input" value="{{ single_date|default:'' }}">
+                            </div>
+                            <div class="cal-quick-chips">
+                                <button type="button" class="cal-chip-btn" onclick="setQuickDay(0)">Today</button>
+                                <button type="button" class="cal-chip-btn" onclick="setQuickDay(1)">Yesterday</button>
+                            </div>
+                        </div>
+
+                        <!-- Panel 2: Date Range -->
+                        <div class="cal-panel {% if date_mode == 'range' %}active{% endif %}" id="calPanelRange">
+                            <div>
+                                <label class="cal-field-label" for="startDateInput">From Date</label>
+                                <input type="date" name="start_date" id="startDateInput" class="cal-input" value="{{ start_date|default:'' }}">
+                            </div>
+                            <div>
+                                <label class="cal-field-label" for="endDateInput">To Date</label>
+                                <input type="date" name="end_date" id="endDateInput" class="cal-input" value="{{ end_date|default:'' }}">
+                            </div>
+                        </div>
+
+                        <!-- Panel 3: Month Picker -->
+                        <div class="cal-panel {% if date_mode == 'month' %}active{% endif %}" id="calPanelMonth">
+                            <div>
+                                <label class="cal-field-label" for="monthFilterInput">Select Month</label>
+                                <input type="month" name="month_filter" id="monthFilterInput" class="cal-input" value="{{ month_filter|default:'' }}">
+                            </div>
+                        </div>
+
+                        <!-- Panel 4: Custom Days -->
+                        <div class="cal-panel {% if date_mode == 'custom_days' %}active{% endif %}" id="calPanelCustomDays">
+                            <div>
+                                <label class="cal-field-label" for="customDaysInput">Last N Days</label>
+                                <input type="number" name="custom_days" id="customDaysInput" class="cal-input" min="1" max="365" placeholder="e.g. 7" value="{{ custom_days|default:'' }}">
+                            </div>
+                            <div class="cal-quick-chips">
+                                <button type="button" class="cal-chip-btn" onclick="setQuickCustomDays(3)">Last 3 Days</button>
+                                <button type="button" class="cal-chip-btn" onclick="setQuickCustomDays(7)">Last 7 Days</button>
+                                <button type="button" class="cal-chip-btn" onclick="setQuickCustomDays(14)">Last 14 Days</button>
+                                <button type="button" class="cal-chip-btn" onclick="setQuickCustomDays(30)">Last 30 Days</button>
+                            </div>
+                        </div>
+
+                        <div class="cal-popover-footer">
+                            <button type="button" class="btn btn-outline btn-sm" onclick="resetCalFilter()">All Dates</button>
+                            <button type="button" class="btn btn-primary btn-sm" onclick="applyCalFilter()">Apply Filter</button>
+                        </div>
+                    </div>
+                </div>
 
                 <!-- Payment Method Filter -->
                 <select name="payment" class="filter-select" onchange="this.form.submit()">
@@ -910,21 +1159,21 @@
             </div>
             <div class="pagination-bar">
                 {% if page_obj.has_previous %}
-                    <a href="?date={{ date_filter }}&amp;payment={{ payment_filter }}&amp;q={{ search_query|default:'' }}&amp;per_page={{ per_page }}&amp;page={{ page_obj.previous_page_number }}"
+                    <a href="?date_mode={{ date_mode }}&amp;single_date={{ single_date|default:'' }}&amp;start_date={{ start_date|default:'' }}&amp;end_date={{ end_date|default:'' }}&amp;month_filter={{ month_filter|default:'' }}&amp;custom_days={{ custom_days|default:'' }}&amp;payment={{ payment_filter }}&amp;q={{ search_query|default:'' }}&amp;per_page={{ per_page }}&amp;page={{ page_obj.previous_page_number }}"
                         class="page-link">&laquo; Prev</a>
                 {% else %}
                     <span class="page-link disabled">&laquo; Prev</span>
                 {% endif %}
 
                 {% for num in page_obj.paginator.page_range %}
-                    <a href="?date={{ date_filter }}&amp;payment={{ payment_filter }}&amp;q={{ search_query|default:'' }}&amp;per_page={{ per_page }}&amp;page={{ num }}"
+                    <a href="?date_mode={{ date_mode }}&amp;single_date={{ single_date|default:'' }}&amp;start_date={{ start_date|default:'' }}&amp;end_date={{ end_date|default:'' }}&amp;month_filter={{ month_filter|default:'' }}&amp;custom_days={{ custom_days|default:'' }}&amp;payment={{ payment_filter }}&amp;q={{ search_query|default:'' }}&amp;per_page={{ per_page }}&amp;page={{ num }}"
                         class="page-link {% if page_obj.number == num %}active{% endif %}">
                         {{ num }}
                     </a>
                 {% endfor %}
 
                 {% if page_obj.has_next %}
-                    <a href="?date={{ date_filter }}&amp;payment={{ payment_filter }}&amp;q={{ search_query|default:'' }}&amp;per_page={{ per_page }}&amp;page={{ page_obj.next_page_number }}"
+                    <a href="?date_mode={{ date_mode }}&amp;single_date={{ single_date|default:'' }}&amp;start_date={{ start_date|default:'' }}&amp;end_date={{ end_date|default:'' }}&amp;month_filter={{ month_filter|default:'' }}&amp;custom_days={{ custom_days|default:'' }}&amp;payment={{ payment_filter }}&amp;q={{ search_query|default:'' }}&amp;per_page={{ per_page }}&amp;page={{ page_obj.next_page_number }}"
                         class="page-link">Next &raquo;</a>
                 {% else %}
                     <span class="page-link disabled">Next &raquo;</span>
@@ -1124,6 +1373,81 @@
                 items: items
             });
         });
+    });
+
+    // Calendar Date Filter Popover Logic
+    let activeCalMode = '{{ date_mode|default:"all" }}';
+    if (activeCalMode === 'all') activeCalMode = 'day';
+
+    function toggleCalPopover() {
+        const pop = document.getElementById('calPopover');
+        if (pop) pop.classList.toggle('open');
+    }
+
+    function switchCalTab(mode) {
+        activeCalMode = mode;
+        document.querySelectorAll('.cal-mode-tab').forEach(function (tab) {
+            tab.classList.toggle('active', tab.getAttribute('data-mode') === mode);
+        });
+        const panelMap = {
+            day: 'calPanelDay',
+            range: 'calPanelRange',
+            month: 'calPanelMonth',
+            custom_days: 'calPanelCustomDays'
+        };
+        Object.keys(panelMap).forEach(function (k) {
+            const el = document.getElementById(panelMap[k]);
+            if (el) el.classList.toggle('active', k === mode);
+        });
+    }
+
+    function formatLocalYMD(dt) {
+        const y = dt.getFullYear();
+        const m = String(dt.getMonth() + 1).padStart(2, '0');
+        const d = String(dt.getDate()).padStart(2, '0');
+        return y + '-' + m + '-' + d;
+    }
+
+    function setQuickDay(daysAgo) {
+        const d = new Date();
+        d.setDate(d.getDate() - daysAgo);
+        const inp = document.getElementById('singleDateInput');
+        if (inp) inp.value = formatLocalYMD(d);
+        activeCalMode = 'day';
+        applyCalFilter();
+    }
+
+    function setQuickCustomDays(n) {
+        const inp = document.getElementById('customDaysInput');
+        if (inp) inp.value = n;
+        activeCalMode = 'custom_days';
+        applyCalFilter();
+    }
+
+    function resetCalFilter() {
+        const modeInput = document.getElementById('dateModeInput');
+        if (modeInput) modeInput.value = 'all';
+        ['singleDateInput', 'startDateInput', 'endDateInput', 'monthFilterInput', 'customDaysInput'].forEach(function (id) {
+            const el = document.getElementById(id);
+            if (el) el.value = '';
+        });
+        const form = document.getElementById('salesFilterForm');
+        if (form) form.submit();
+    }
+
+    function applyCalFilter() {
+        const modeInput = document.getElementById('dateModeInput');
+        if (modeInput) modeInput.value = activeCalMode;
+        const form = document.getElementById('salesFilterForm');
+        if (form) form.submit();
+    }
+
+    document.addEventListener('click', function (e) {
+        const wrap = document.getElementById('calFilterWrap');
+        const pop = document.getElementById('calPopover');
+        if (wrap && pop && !wrap.contains(e.target)) {
+            pop.classList.remove('open');
+        }
     });
 </script>
 {% endblock %}

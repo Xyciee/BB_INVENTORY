@@ -3,6 +3,7 @@ import io
 import json
 import re
 import uuid
+from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 import pandas as pd
 from django.contrib import messages
@@ -797,7 +798,13 @@ def inventory_view(request):
 
 def sales_view(request):
     search_query = request.GET.get('q', '').strip()
-    date_filter = request.GET.get('date', 'all').strip().lower()
+    date_mode = request.GET.get('date_mode', '').strip().lower()
+    single_date = request.GET.get('single_date', '').strip()
+    start_date_str = request.GET.get('start_date', '').strip()
+    end_date_str = request.GET.get('end_date', '').strip()
+    month_filter = request.GET.get('month_filter', '').strip()
+    custom_days_str = request.GET.get('custom_days', '').strip()
+    legacy_date = request.GET.get('date', '').strip().lower()
     payment_filter = request.GET.get('payment', 'all').strip()
     page_number = request.GET.get('page', 1)
     per_page_param = request.GET.get('per_page', '10').strip()
@@ -813,16 +820,89 @@ def sales_view(request):
     now = timezone.now()
     today = now.date()
 
-    if date_filter == 'today':
-        qs = qs.filter(created_at__date=today)
-    elif date_filter == 'yesterday':
-        yesterday = today - timezone.timedelta(days=1)
-        qs = qs.filter(created_at__date=yesterday)
-    elif date_filter == 'this_week':
-        week_start = today - timezone.timedelta(days=today.weekday())
-        qs = qs.filter(created_at__date__gte=week_start)
-    elif date_filter == 'this_month':
-        qs = qs.filter(created_at__year=today.year, created_at__month=today.month)
+    # Support legacy ?date=... params if used
+    if not date_mode and legacy_date and legacy_date != 'all':
+        if legacy_date == 'today':
+            date_mode = 'day'
+            single_date = today.strftime('%Y-%m-%d')
+        elif legacy_date == 'yesterday':
+            date_mode = 'day'
+            single_date = (today - timezone.timedelta(days=1)).strftime('%Y-%m-%d')
+        elif legacy_date == 'this_week':
+            date_mode = 'range'
+            start_date_str = (today - timezone.timedelta(days=today.weekday())).strftime('%Y-%m-%d')
+            end_date_str = today.strftime('%Y-%m-%d')
+        elif legacy_date == 'this_month':
+            date_mode = 'month'
+            month_filter = today.strftime('%Y-%m')
+
+    if date_mode not in ('all', 'day', 'range', 'month', 'custom_days'):
+        date_mode = 'all'
+
+    date_filter_label = 'All Dates'
+    has_date_filter = False
+
+    if date_mode == 'day' and single_date:
+        try:
+            parsed_day = datetime.strptime(single_date, '%Y-%m-%d').date()
+            qs = qs.filter(created_at__date=parsed_day)
+            date_filter_label = parsed_day.strftime('%b %d, %Y')
+            has_date_filter = True
+        except ValueError:
+            date_mode = 'all'
+    elif date_mode == 'range' and (start_date_str or end_date_str):
+        parsed_start = None
+        parsed_end = None
+        try:
+            if start_date_str:
+                parsed_start = datetime.strptime(start_date_str, '%Y-%m-%d').date()
+            if end_date_str:
+                parsed_end = datetime.strptime(end_date_str, '%Y-%m-%d').date()
+        except ValueError:
+            parsed_start = None
+            parsed_end = None
+
+        if parsed_start and parsed_end and parsed_start > parsed_end:
+            parsed_start, parsed_end = parsed_end, parsed_start
+            start_date_str = parsed_start.strftime('%Y-%m-%d')
+            end_date_str = parsed_end.strftime('%Y-%m-%d')
+
+        if parsed_start:
+            qs = qs.filter(created_at__date__gte=parsed_start)
+        if parsed_end:
+            qs = qs.filter(created_at__date__lte=parsed_end)
+
+        if parsed_start and parsed_end:
+            date_filter_label = f"{parsed_start.strftime('%b %d')} – {parsed_end.strftime('%b %d, %Y')}"
+            has_date_filter = True
+        elif parsed_start:
+            date_filter_label = f"From {parsed_start.strftime('%b %d, %Y')}"
+            has_date_filter = True
+        elif parsed_end:
+            date_filter_label = f"Until {parsed_end.strftime('%b %d, %Y')}"
+            has_date_filter = True
+        else:
+            date_mode = 'all'
+    elif date_mode == 'month' and month_filter:
+        try:
+            parsed_month = datetime.strptime(month_filter, '%Y-%m')
+            qs = qs.filter(created_at__year=parsed_month.year, created_at__month=parsed_month.month)
+            date_filter_label = parsed_month.strftime('%B %Y')
+            has_date_filter = True
+        except ValueError:
+            date_mode = 'all'
+    elif date_mode == 'custom_days' and custom_days_str:
+        try:
+            days_val = max(1, min(365, int(custom_days_str)))
+            custom_days_str = str(days_val)
+            cutoff_date = today - timezone.timedelta(days=days_val - 1)
+            qs = qs.filter(created_at__date__gte=cutoff_date)
+            date_filter_label = 'Today' if days_val == 1 else f'Last {days_val} Days'
+            has_date_filter = True
+        except ValueError:
+            date_mode = 'all'
+    else:
+        date_mode = 'all'
 
     if payment_filter and payment_filter != 'all':
         qs = qs.filter(payment_method__iexact=payment_filter)
@@ -835,13 +915,19 @@ def sales_view(request):
             Q(items__variant_name__icontains=search_query)
         ).distinct()
 
-    # Metrics
-    all_orders = SalesOrder.objects.all()
-    total_revenue = all_orders.aggregate(total=Sum('total_amount'))['total'] or Decimal('0.00')
-    total_orders_count = all_orders.count()
-    total_items_sold = all_orders.aggregate(total=Sum('total_items'))['total'] or 0
+    # Metrics (dynamically reflect active date, payment, and search filters)
+    metrics_agg = qs.aggregate(
+        total_rev=Sum('total_amount'),
+        total_qty=Sum('total_items'),
+    )
+    total_revenue = metrics_agg['total_rev'] or Decimal('0.00')
+    total_orders_count = qs.count()
+    total_items_sold = metrics_agg['total_qty'] or 0
+    avg_order_value = (total_revenue / total_orders_count) if total_orders_count > 0 else Decimal('0.00')
 
-    today_orders_qs = all_orders.filter(created_at__date=today)
+    today_orders_qs = SalesOrder.objects.filter(created_at__date=today)
+    if payment_filter and payment_filter != 'all':
+        today_orders_qs = today_orders_qs.filter(payment_method__iexact=payment_filter)
     today_revenue = today_orders_qs.aggregate(total=Sum('total_amount'))['total'] or Decimal('0.00')
     today_orders_count = today_orders_qs.count()
 
@@ -854,12 +940,20 @@ def sales_view(request):
         'orders': page_obj,
         'page_obj': page_obj,
         'search_query': search_query,
-        'date_filter': date_filter,
+        'date_mode': date_mode,
+        'single_date': single_date,
+        'start_date': start_date_str,
+        'end_date': end_date_str,
+        'month_filter': month_filter,
+        'custom_days': custom_days_str,
+        'date_filter_label': date_filter_label,
+        'has_date_filter': has_date_filter,
         'payment_filter': payment_filter,
         'per_page': per_page,
         'total_revenue': total_revenue,
         'total_orders_count': total_orders_count,
         'total_items_sold': total_items_sold,
+        'avg_order_value': avg_order_value,
         'today_revenue': today_revenue,
         'today_orders_count': today_orders_count,
     })
@@ -895,19 +989,85 @@ def export_sales_csv(request):
     response = HttpResponse(content_type='text/csv; charset=utf-8')
     filename = f"sales_report_{timezone.now().strftime('%Y%m%d_%H%M%S')}.csv"
     response['Content-Disposition'] = f'attachment; filename="{filename}"'
+    # Write single UTF-8 BOM at start of file so Microsoft Excel renders Peso symbols properly
+    response.write('\ufeff')
+
+    orders_qs = SalesOrder.objects.prefetch_related('items__product').order_by('created_at', 'id')
+
+    # Apply active Sales Records filters if passed via query string
+    search_query = request.GET.get('q', '').strip()
+    date_mode = request.GET.get('date_mode', '').strip().lower()
+    single_date = request.GET.get('single_date', '').strip()
+    start_date_str = request.GET.get('start_date', '').strip()
+    end_date_str = request.GET.get('end_date', '').strip()
+    month_filter = request.GET.get('month_filter', '').strip()
+    custom_days_str = request.GET.get('custom_days', '').strip()
+    payment_filter = request.GET.get('payment', 'all').strip()
+    today = timezone.now().date()
+
+    if date_mode == 'day' and single_date:
+        try:
+            orders_qs = orders_qs.filter(created_at__date=datetime.strptime(single_date, '%Y-%m-%d').date())
+        except ValueError:
+            pass
+    elif date_mode == 'range' and (start_date_str or end_date_str):
+        try:
+            p_start = datetime.strptime(start_date_str, '%Y-%m-%d').date() if start_date_str else None
+            p_end = datetime.strptime(end_date_str, '%Y-%m-%d').date() if end_date_str else None
+            if p_start and p_end and p_start > p_end:
+                p_start, p_end = p_end, p_start
+            if p_start:
+                orders_qs = orders_qs.filter(created_at__date__gte=p_start)
+            if p_end:
+                orders_qs = orders_qs.filter(created_at__date__lte=p_end)
+        except ValueError:
+            pass
+    elif date_mode == 'month' and month_filter:
+        try:
+            pm = datetime.strptime(month_filter, '%Y-%m')
+            orders_qs = orders_qs.filter(created_at__year=pm.year, created_at__month=pm.month)
+        except ValueError:
+            pass
+    elif date_mode == 'custom_days' and custom_days_str:
+        try:
+            days_val = max(1, min(365, int(custom_days_str)))
+            orders_qs = orders_qs.filter(created_at__date__gte=today - timezone.timedelta(days=days_val - 1))
+        except ValueError:
+            pass
+
+    if payment_filter and payment_filter != 'all':
+        orders_qs = orders_qs.filter(payment_method__iexact=payment_filter)
+
+    if search_query:
+        orders_qs = orders_qs.filter(
+            Q(order_number__icontains=search_query) |
+            Q(customer_name__icontains=search_query) |
+            Q(items__product__name__icontains=search_query) |
+            Q(items__variant_name__icontains=search_query)
+        ).distinct()
+
+    orders_list = list(orders_qs)
+    order_items_rows = []
+    max_items = 1
+
+    for o in orders_list:
+        items_desc = []
+        for itm in sorted(o.items.all(), key=lambda x: x.id):
+            v_info = f" ({itm.variant_name})" if itm.variant_name and itm.variant_name != 'Standard' else ""
+            items_desc.append(f"{itm.display_product_name}{v_info} x{itm.quantity_sold} @ \u20B1{itm.unit_price:.2f} = \u20B1{itm.total_amount:.2f}")
+        if len(items_desc) > max_items:
+            max_items = len(items_desc)
+        order_items_rows.append((o, items_desc))
 
     writer = csv.writer(response)
+    item_headers = [f'Item {i}' for i in range(1, max_items + 1)]
     writer.writerow([
         'Order Number', 'Date & Time', 'Customer Name', 'Payment Method',
-        'Total Items', 'Total Amount (PHP)', 'Items Breakdown'
-    ])
+        'Total Items', 'Total Amount (PHP)'
+    ] + item_headers)
 
-    orders = SalesOrder.objects.prefetch_related('items__product').all()
-    for o in orders:
-        items_desc = []
-        for itm in o.items.all():
-            v_info = f" ({itm.variant_name})" if itm.variant_name and itm.variant_name != 'Standard' else ""
-            items_desc.append(f"{itm.display_product_name}{v_info} x{itm.quantity_sold} @ \u20B1{itm.unit_price} = \u20B1{itm.total_amount}")
+    for o, items_desc in order_items_rows:
+        padded_items = items_desc + [''] * (max_items - len(items_desc))
         writer.writerow([
             o.order_number,
             o.created_at.strftime('%Y-%m-%d %H:%M:%S'),
@@ -915,8 +1075,7 @@ def export_sales_csv(request):
             o.payment_method,
             o.total_items,
             f"{o.total_amount:.2f}",
-            " | ".join(items_desc)
-        ])
+        ] + padded_items)
     return response
 
 
