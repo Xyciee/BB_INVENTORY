@@ -1,4 +1,5 @@
 from django.db import models
+from django.utils import timezone
 from django.utils.text import slugify
 
 
@@ -176,3 +177,34 @@ class DeletedProductLog(models.Model):
 
     def __str__(self):
         return f"{self.barcode} - {self.name} (Deleted {self.deleted_at:%Y-%m-%d})"
+
+
+class InventoryHistory(models.Model):
+    ACTION_CHOICES = [
+        ('ADDED', 'New Product Added'),
+        ('RESTOCKED', 'Stock Added'),
+        ('IMPORTED', 'Imported (Excel/CSV)'),
+    ]
+
+    product = models.ForeignKey(Product, on_delete=models.SET_NULL, null=True, blank=True, related_name='history_logs')
+    action = models.CharField(max_length=30, choices=ACTION_CHOICES, default='ADDED')
+    barcode = models.CharField(max_length=100, blank=True, default='')
+    product_name = models.CharField(max_length=200)
+    category = models.CharField(max_length=100, blank=True, default='')
+    variant_summary = models.CharField(max_length=255, blank=True, default='')
+    quantity_added = models.IntegerField(default=0)
+    previous_stock = models.IntegerField(default=0)
+    new_stock = models.IntegerField(default=0)
+    price = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    notes = models.CharField(max_length=255, blank=True, default='')
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ['-created_at', '-id']
+
+    @property
+    def added_value(self):
+        return self.price * max(0, self.quantity_added)
+
+    def __str__(self):
+        return f"[{self.action}] {self.product_name} (+{self.quantity_added} pcs)"

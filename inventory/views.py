@@ -14,7 +14,7 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.db.models import Sum, Q, Count, Avg, Max, Min
 from django.utils import timezone
 from django.utils.text import slugify
-from .models import Product, ProductVariant, Sale, SalesOrder, Category, DeletedProductLog
+from .models import Product, ProductVariant, Sale, SalesOrder, Category, DeletedProductLog, InventoryHistory
 
 
 def detect_category(name):
@@ -738,6 +738,7 @@ def inventory_view(request):
         if not error:
             if product_id:
                 product = get_object_or_404(Product, pk=product_id)
+                old_stock = product.total_stock
                 product.barcode = barcode
                 product.name = name
                 product.category = category
@@ -747,7 +748,10 @@ def inventory_view(request):
                 if uploaded_image:
                     product.image = uploaded_image
                 product.save()
+                is_newly_created = False
             else:
+                existing_prod = Product.objects.filter(barcode=barcode).first()
+                old_stock = existing_prod.total_stock if existing_prod else 0
                 defaults = {
                     'name': name,
                     'category': category,
@@ -755,7 +759,7 @@ def inventory_view(request):
                     'quantity': total_qty,
                     'price': price,
                 }
-                product, _ = Product.objects.update_or_create(
+                product, is_newly_created = Product.objects.update_or_create(
                     barcode=barcode,
                     defaults=defaults,
                 )
@@ -770,6 +774,36 @@ def inventory_view(request):
                     name=v_name_clean,
                     stock=s_val,
                 )
+
+            if is_newly_created:
+                InventoryHistory.objects.create(
+                    product=product,
+                    action='ADDED',
+                    barcode=product.barcode,
+                    product_name=product.name,
+                    category=product.category_display,
+                    variant_summary=variant_summary_str,
+                    quantity_added=total_qty,
+                    previous_stock=0,
+                    new_stock=total_qty,
+                    price=product.selling_price,
+                    notes='Added via Inventory form',
+                )
+            elif total_qty > old_stock:
+                InventoryHistory.objects.create(
+                    product=product,
+                    action='RESTOCKED',
+                    barcode=product.barcode,
+                    product_name=product.name,
+                    category=product.category_display,
+                    variant_summary=variant_summary_str,
+                    quantity_added=total_qty - old_stock,
+                    previous_stock=old_stock,
+                    new_stock=total_qty,
+                    price=product.selling_price,
+                    notes='Stock increased via Edit Product',
+                )
+
             messages.success(request, f'Product "{product.name}" saved successfully!')
             return redirect('inventory')
         else:
@@ -1314,27 +1348,57 @@ def checkout_api(request):
 def update_variant_stock(request, variant_id):
     if request.method == 'POST':
         variant_obj = get_object_or_404(ProductVariant, pk=variant_id)
+        product = variant_obj.product
+        old_total = product.total_stock
         change = request.POST.get('change')
         if change == 'inc':
             variant_obj.stock += 1
         elif change == 'dec' and variant_obj.stock > 0:
             variant_obj.stock -= 1
         variant_obj.save()
-        product = variant_obj.product
         product.quantity = sum(v.stock for v in product.variants.all())
         product.save()
+        if change == 'inc':
+            InventoryHistory.objects.create(
+                product=product,
+                action='RESTOCKED',
+                barcode=product.barcode,
+                product_name=product.name,
+                category=product.category_display,
+                variant_summary=variant_obj.name,
+                quantity_added=1,
+                previous_stock=old_total,
+                new_stock=product.quantity,
+                price=product.selling_price,
+                notes=f'Quick +1 restock ({variant_obj.name})',
+            )
     return redirect(request.META.get('HTTP_REFERER', 'inventory'))
 
 
 def update_stock(request, pk):
     if request.method == 'POST':
         product = get_object_or_404(Product, pk=pk)
+        old_total = product.total_stock
         change = request.POST.get('change')
         if change == 'inc':
             product.quantity += 1
         elif change == 'dec' and product.quantity > 0:
             product.quantity -= 1
         product.save()
+        if change == 'inc':
+            InventoryHistory.objects.create(
+                product=product,
+                action='RESTOCKED',
+                barcode=product.barcode,
+                product_name=product.name,
+                category=product.category_display,
+                variant_summary=product.variant or 'Standard',
+                quantity_added=1,
+                previous_stock=old_total,
+                new_stock=product.quantity,
+                price=product.selling_price,
+                notes='Quick +1 restock',
+            )
     return redirect('inventory')
 
 
@@ -1461,6 +1525,9 @@ def import_inventory(request):
 
             cat = detect_category(raw_name)
 
+            existing_before = Product.objects.filter(barcode=raw_code).first()
+            old_stock = existing_before.total_stock if existing_before else 0
+
             product, created = Product.objects.get_or_create(
                 barcode=raw_code,
                 defaults={
@@ -1491,6 +1558,35 @@ def import_inventory(request):
             )
             var_obj.stock = stock_val
             var_obj.save()
+
+            if created:
+                InventoryHistory.objects.create(
+                    product=product,
+                    action='IMPORTED',
+                    barcode=product.barcode,
+                    product_name=product.name,
+                    category=product.category_display,
+                    variant_summary=variant_name,
+                    quantity_added=stock_val,
+                    previous_stock=0,
+                    new_stock=stock_val,
+                    price=product.selling_price,
+                    notes=f'Imported from {file.name}',
+                )
+            elif stock_val > old_stock:
+                InventoryHistory.objects.create(
+                    product=product,
+                    action='IMPORTED',
+                    barcode=product.barcode,
+                    product_name=product.name,
+                    category=product.category_display,
+                    variant_summary=variant_name,
+                    quantity_added=stock_val - old_stock,
+                    previous_stock=old_stock,
+                    new_stock=stock_val,
+                    price=product.selling_price,
+                    notes=f'Restocked via import ({file.name})',
+                )
 
     messages.success(request, f'Successfully imported {created_count + updated_count} items ({created_count} added, {updated_count} updated). {skipped_count} skipped.')
     return redirect('inventory')
@@ -1554,3 +1650,371 @@ def realtime_sales_api(request):
         'total_sales_revenue': f"{total_sales_revenue:.2f}",
         'total_units_sold': total_units_sold,
     })
+
+
+def _filter_inventory_history_qs(request):
+    view_tab = request.GET.get('tab', 'products').strip().lower()
+    if view_tab not in ('products', 'stock_in'):
+        view_tab = 'products'
+    search_query = request.GET.get('q', '').strip()
+    category_filter = request.GET.get('category', 'all').strip().lower()
+    action_filter = request.GET.get('action', 'ALL').strip().upper()
+    if action_filter not in ('ALL', 'ADDED', 'RESTOCKED', 'IMPORTED'):
+        action_filter = 'ALL'
+    date_field = request.GET.get('date_field', 'created').strip().lower()
+    if date_field not in ('updated', 'created', 'both'):
+        date_field = 'created'
+    date_mode = request.GET.get('date_mode', 'all').strip().lower()
+    single_date = request.GET.get('single_date', '').strip()
+    start_date_str = request.GET.get('start_date', '').strip()
+    end_date_str = request.GET.get('end_date', '').strip()
+    month_filter = request.GET.get('month_filter', '').strip()
+    custom_days_str = request.GET.get('custom_days', '').strip()
+
+    today = timezone.now().date()
+    if date_mode not in ('all', 'day', 'range', 'month', 'custom_days'):
+        date_mode = 'all'
+
+    date_filter_label = 'All Dates'
+    has_date_filter = False
+    parsed_day = None
+    parsed_start = None
+    parsed_end = None
+    parsed_month = None
+    cutoff_date = None
+
+    if date_mode == 'day' and single_date:
+        try:
+            parsed_day = datetime.strptime(single_date, '%Y-%m-%d').date()
+            date_filter_label = parsed_day.strftime('%b %d, %Y')
+            has_date_filter = True
+        except ValueError:
+            date_mode = 'all'
+    elif date_mode == 'range' and (start_date_str or end_date_str):
+        try:
+            if start_date_str:
+                parsed_start = datetime.strptime(start_date_str, '%Y-%m-%d').date()
+            if end_date_str:
+                parsed_end = datetime.strptime(end_date_str, '%Y-%m-%d').date()
+        except ValueError:
+            parsed_start = None
+            parsed_end = None
+
+        if parsed_start and parsed_end and parsed_start > parsed_end:
+            parsed_start, parsed_end = parsed_end, parsed_start
+            start_date_str = parsed_start.strftime('%Y-%m-%d')
+            end_date_str = parsed_end.strftime('%Y-%m-%d')
+
+        if parsed_start and parsed_end:
+            date_filter_label = f"{parsed_start.strftime('%b %d')} – {parsed_end.strftime('%b %d, %Y')}"
+            has_date_filter = True
+        elif parsed_start:
+            date_filter_label = f"From {parsed_start.strftime('%b %d, %Y')}"
+            has_date_filter = True
+        elif parsed_end:
+            date_filter_label = f"Until {parsed_end.strftime('%b %d, %Y')}"
+            has_date_filter = True
+        else:
+            date_mode = 'all'
+    elif date_mode == 'month' and month_filter:
+        try:
+            parsed_month = datetime.strptime(month_filter, '%Y-%m')
+            date_filter_label = parsed_month.strftime('%B %Y')
+            has_date_filter = True
+        except ValueError:
+            date_mode = 'all'
+    elif date_mode == 'custom_days' and custom_days_str:
+        try:
+            days_val = max(1, min(365, int(custom_days_str)))
+            custom_days_str = str(days_val)
+            cutoff_date = today - timezone.timedelta(days=days_val - 1)
+            date_filter_label = 'Today' if days_val == 1 else f'Last {days_val} Days'
+            has_date_filter = True
+        except ValueError:
+            date_mode = 'all'
+    else:
+        date_mode = 'all'
+
+    if view_tab == 'stock_in':
+        qs = InventoryHistory.objects.select_related('product').order_by('-created_at', '-id')
+        if date_mode == 'day' and parsed_day:
+            qs = qs.filter(created_at__date=parsed_day)
+        elif date_mode == 'range':
+            if parsed_start:
+                qs = qs.filter(created_at__date__gte=parsed_start)
+            if parsed_end:
+                qs = qs.filter(created_at__date__lte=parsed_end)
+        elif date_mode == 'month' and parsed_month:
+            qs = qs.filter(created_at__year=parsed_month.year, created_at__month=parsed_month.month)
+        elif date_mode == 'custom_days' and cutoff_date:
+            qs = qs.filter(created_at__date__gte=cutoff_date)
+
+        if action_filter != 'ALL':
+            qs = qs.filter(action=action_filter)
+
+        if search_query:
+            qs = qs.filter(
+                Q(product_name__icontains=search_query) |
+                Q(barcode__icontains=search_query) |
+                Q(category__icontains=search_query) |
+                Q(variant_summary__icontains=search_query) |
+                Q(notes__icontains=search_query)
+            )
+    else:
+        order_field = '-created_at' if date_field == 'created' else '-updated_at'
+        qs = Product.objects.prefetch_related('variants').order_by(order_field, '-id')
+
+        def apply_date_q(lookup_kwargs_created, lookup_kwargs_updated):
+            if date_field == 'created':
+                return Q(**lookup_kwargs_created)
+            elif date_field == 'updated':
+                return Q(**lookup_kwargs_updated)
+            return Q(**lookup_kwargs_created) | Q(**lookup_kwargs_updated)
+
+        if date_mode == 'day' and parsed_day:
+            qs = qs.filter(apply_date_q({'created_at__date': parsed_day}, {'updated_at__date': parsed_day}))
+        elif date_mode == 'range':
+            c_kw = {}
+            u_kw = {}
+            if parsed_start:
+                c_kw['created_at__date__gte'] = parsed_start
+                u_kw['updated_at__date__gte'] = parsed_start
+            if parsed_end:
+                c_kw['created_at__date__lte'] = parsed_end
+                u_kw['updated_at__date__lte'] = parsed_end
+            if c_kw or u_kw:
+                qs = qs.filter(apply_date_q(c_kw, u_kw))
+        elif date_mode == 'month' and parsed_month:
+            qs = qs.filter(apply_date_q(
+                {'created_at__year': parsed_month.year, 'created_at__month': parsed_month.month},
+                {'updated_at__year': parsed_month.year, 'updated_at__month': parsed_month.month},
+            ))
+        elif date_mode == 'custom_days' and cutoff_date:
+            qs = qs.filter(apply_date_q({'created_at__date__gte': cutoff_date}, {'updated_at__date__gte': cutoff_date}))
+
+        if category_filter and category_filter != 'all':
+            qs = qs.filter(category__iexact=category_filter)
+
+        if search_query:
+            qs = qs.filter(
+                Q(name__icontains=search_query) |
+                Q(barcode__icontains=search_query) |
+                Q(category__icontains=search_query) |
+                Q(variant__icontains=search_query) |
+                Q(variants__name__icontains=search_query)
+            ).distinct()
+
+    return {
+        'qs': qs,
+        'view_tab': view_tab,
+        'search_query': search_query,
+        'category_filter': category_filter,
+        'action_filter': action_filter,
+        'date_field': date_field,
+        'date_mode': date_mode,
+        'single_date': single_date,
+        'start_date': start_date_str,
+        'end_date': end_date_str,
+        'month_filter': month_filter,
+        'custom_days': custom_days_str,
+        'date_filter_label': date_filter_label,
+        'has_date_filter': has_date_filter,
+    }
+
+
+def inventory_history_view(request):
+    ctx = _filter_inventory_history_qs(request)
+    qs = ctx['qs']
+    view_tab = ctx['view_tab']
+    date_field = ctx['date_field']
+
+    page_number = request.GET.get('page', 1)
+    per_page_param = request.GET.get('per_page', '15').strip()
+    try:
+        per_page = int(per_page_param)
+        if per_page not in [10, 15, 25, 50]:
+            per_page = 15
+    except ValueError:
+        per_page = 15
+
+    # Precompute total units sold per product from Sale table
+    sold_by_product = dict(
+        Sale.objects.filter(product_id__isnull=False)
+        .values('product_id')
+        .annotate(sold_qty=Sum('quantity_sold'))
+        .values_list('product_id', 'sold_qty')
+    )
+
+    if view_tab == 'stock_in':
+        filtered_entries = list(qs)
+        total_products_added = len(filtered_entries)
+        total_stock_units = sum(max(0, e.quantity_added) for e in filtered_entries)
+        total_sold_units = 0
+        total_est_entered = total_stock_units
+        total_stock_value = sum((e.added_value for e in filtered_entries), Decimal('0.00'))
+        distinct_dates_count = len({e.created_at.date() for e in filtered_entries})
+
+        all_dates_qs = InventoryHistory.objects.all()
+        if ctx['action_filter'] != 'ALL':
+            all_dates_qs = all_dates_qs.filter(action=ctx['action_filter'])
+        if ctx['search_query']:
+            all_dates_qs = all_dates_qs.filter(
+                Q(product_name__icontains=ctx['search_query']) |
+                Q(barcode__icontains=ctx['search_query']) |
+                Q(category__icontains=ctx['search_query']) |
+                Q(variant_summary__icontains=ctx['search_query']) |
+                Q(notes__icontains=ctx['search_query'])
+            )
+
+        daily_groups = {}
+        for entry in all_dates_qs:
+            d = entry.created_at.date()
+            if d not in daily_groups:
+                daily_groups[d] = {
+                    'date_iso': d.strftime('%Y-%m-%d'),
+                    'date_label': d.strftime('%b %d, %Y'),
+                    'products_count': 0,
+                    'stock_sum': 0,
+                }
+            daily_groups[d]['products_count'] += 1
+            daily_groups[d]['stock_sum'] += max(0, entry.quantity_added)
+        daily_quick_summary = [daily_groups[d] for d in sorted(daily_groups.keys(), reverse=True)]
+
+        paginator = Paginator(qs, per_page)
+        page_obj = paginator.get_page(page_number)
+    else:
+        filtered_products = list(qs)
+        total_products_added = len(filtered_products)
+        total_stock_units = sum(p.total_stock for p in filtered_products)
+        total_sold_units = sum(sold_by_product.get(p.id, 0) for p in filtered_products)
+        total_est_entered = total_stock_units + total_sold_units
+        total_stock_value = sum((p.selling_price * p.total_stock for p in filtered_products), Decimal('0.00'))
+
+        if date_field == 'created':
+            distinct_dates_count = len({p.created_at.date() for p in filtered_products})
+        elif date_field == 'updated':
+            distinct_dates_count = len({p.updated_at.date() for p in filtered_products})
+        else:
+            distinct_dates_count = len({p.created_at.date() for p in filtered_products} | {p.updated_at.date() for p in filtered_products})
+
+        all_dates_qs = Product.objects.prefetch_related('variants').all()
+        if ctx['category_filter'] and ctx['category_filter'] != 'all':
+            all_dates_qs = all_dates_qs.filter(category__iexact=ctx['category_filter'])
+        if ctx['search_query']:
+            all_dates_qs = all_dates_qs.filter(
+                Q(name__icontains=ctx['search_query']) |
+                Q(barcode__icontains=ctx['search_query']) |
+                Q(category__icontains=ctx['search_query']) |
+                Q(variant__icontains=ctx['search_query']) |
+                Q(variants__name__icontains=ctx['search_query'])
+            ).distinct()
+
+        daily_groups = {}
+        for prod in all_dates_qs:
+            if date_field == 'created':
+                dates_for_prod = [prod.created_at.date()]
+            elif date_field == 'updated':
+                dates_for_prod = [prod.updated_at.date()]
+            else:
+                dates_for_prod = list({prod.created_at.date(), prod.updated_at.date()})
+
+            for d in dates_for_prod:
+                if d not in daily_groups:
+                    daily_groups[d] = {
+                        'date_iso': d.strftime('%Y-%m-%d'),
+                        'date_label': d.strftime('%b %d, %Y'),
+                        'products_count': 0,
+                        'stock_sum': 0,
+                    }
+                daily_groups[d]['products_count'] += 1
+                daily_groups[d]['stock_sum'] += prod.total_stock
+        daily_quick_summary = [daily_groups[d] for d in sorted(daily_groups.keys(), reverse=True)]
+
+        paginator = Paginator(qs, per_page)
+        page_obj = paginator.get_page(page_number)
+        for p in page_obj:
+            p.units_sold_total = sold_by_product.get(p.id, 0)
+            p.est_total_entered = p.total_stock + p.units_sold_total
+
+    return render(request, 'Pages/InventoryHistory.html', {
+        'page_title': 'Inventory History',
+        'current_page': 'inventory_history',
+        'products_history': page_obj,
+        'page_obj': page_obj,
+        'per_page': per_page,
+        'total_products_added': total_products_added,
+        'total_stock_units': total_stock_units,
+        'total_sold_units': total_sold_units,
+        'total_est_entered': total_est_entered,
+        'total_stock_value': total_stock_value,
+        'distinct_dates_count': distinct_dates_count,
+        'daily_quick_summary': daily_quick_summary[:10],
+        **ctx,
+    })
+
+
+def export_inventory_history_csv(request):
+    ctx = _filter_inventory_history_qs(request)
+    view_tab = ctx['view_tab']
+    qs = ctx['qs'].order_by('created_at', 'id')
+
+    response = HttpResponse(content_type='text/csv; charset=utf-8')
+    prefix = 'inventory_stock_in_log' if view_tab == 'stock_in' else 'inventory_history_products'
+    filename = f"{prefix}_{timezone.now().strftime('%Y%m%d_%H%M%S')}.csv"
+    response['Content-Disposition'] = f'attachment; filename="{filename}"'
+    response.write('\ufeff')
+
+    writer = csv.writer(response)
+    if view_tab == 'stock_in':
+        writer.writerow([
+            'Date & Time', 'Action', 'Master Code', 'Product Name', 'Category',
+            'Variant(s)', 'Qty Added', 'Previous Stock', 'New Stock',
+            'Unit Price (PHP)', 'Added Value (PHP)', 'Notes'
+        ])
+        for entry in qs:
+            writer.writerow([
+                entry.created_at.strftime('%Y-%m-%d %H:%M:%S'),
+                entry.get_action_display(),
+                entry.barcode,
+                entry.product_name,
+                entry.category,
+                entry.variant_summary,
+                entry.quantity_added,
+                entry.previous_stock,
+                entry.new_stock,
+                f"{entry.price:.2f}",
+                f"{entry.added_value:.2f}",
+                entry.notes,
+            ])
+    else:
+        sold_by_product = dict(
+            Sale.objects.filter(product_id__isnull=False)
+            .values('product_id')
+            .annotate(sold_qty=Sum('quantity_sold'))
+            .values_list('product_id', 'sold_qty')
+        )
+        writer.writerow([
+            'Date Added', 'Last Updated', 'Master Code', 'Product Name', 'Category',
+            'Variant(s)', 'Current Stock', 'Total Sold', 'Est. Total Entered (Stock + Sold)',
+            'Unit Price (PHP)', 'Current Stock Value (PHP)'
+        ])
+        for p in qs:
+            variants_list = [f"{v.name}: {v.stock} pcs" for v in p.variants.all()]
+            variants_str = ", ".join(variants_list) if variants_list else (p.variant or 'Standard')
+            sold_qty = sold_by_product.get(p.id, 0)
+            est_entered = p.total_stock + sold_qty
+            stock_val = p.selling_price * p.total_stock
+            writer.writerow([
+                p.created_at.strftime('%Y-%m-%d %H:%M:%S'),
+                p.updated_at.strftime('%Y-%m-%d %H:%M:%S'),
+                p.barcode,
+                p.name,
+                p.category_display,
+                variants_str,
+                p.total_stock,
+                sold_qty,
+                est_entered,
+                f"{p.selling_price:.2f}",
+                f"{stock_val:.2f}",
+            ])
+    return response

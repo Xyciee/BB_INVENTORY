@@ -1,0 +1,1052 @@
+{% extends 'Layout/Main.html' %}
+
+{% block content %}
+<style>
+    .history-container {
+        max-width: 1400px;
+        margin: 0 auto;
+        width: 100%;
+        display: flex;
+        flex-direction: column;
+        gap: 22px;
+        padding-bottom: 40px;
+    }
+
+    /* KPI Summary Cards */
+    .kpi-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+        gap: 16px;
+    }
+
+    .kpi-card {
+        background: #ffffff;
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 18px 22px;
+        box-shadow: var(--shadow-xs);
+        transition: transform 0.15s ease, box-shadow 0.15s ease;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+    }
+
+    .kpi-card:hover {
+        transform: translateY(-2px);
+        box-shadow: var(--shadow-md);
+    }
+
+    .kpi-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 8px;
+    }
+
+    .kpi-label {
+        font-size: 0.74rem;
+        font-weight: 700;
+        color: var(--text-muted);
+        letter-spacing: 0.6px;
+        text-transform: uppercase;
+    }
+
+    .kpi-icon {
+        width: 34px;
+        height: 34px;
+        border-radius: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.05rem;
+    }
+
+    .kpi-icon-blue    { background: #eff6ff; color: #2563eb; }
+    .kpi-icon-emerald { background: #ecfdf5; color: #059669; }
+    .kpi-icon-purple  { background: #f5f3ff; color: #7c3aed; }
+    .kpi-icon-amber   { background: #fffbeb; color: #d97706; }
+
+    .kpi-value {
+        font-size: 1.7rem;
+        font-weight: 800;
+        color: var(--text-main);
+        letter-spacing: -0.02em;
+        line-height: 1.2;
+    }
+
+    .kpi-unit {
+        font-size: 0.9rem;
+        font-weight: 600;
+        color: var(--text-muted);
+    }
+
+    .kpi-sub {
+        font-size: 0.78rem;
+        color: var(--text-muted);
+        margin-top: 4px;
+    }
+
+    /* Main History Card */
+    .history-card {
+        background: #ffffff;
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 24px 26px;
+        box-shadow: var(--shadow-sm);
+    }
+
+    .history-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        flex-wrap: wrap;
+        margin-bottom: 18px;
+        padding-bottom: 18px;
+        border-bottom: 1px solid var(--border);
+    }
+
+    .history-title-group h1 {
+        font-size: 1.38rem;
+        font-weight: 800;
+        color: var(--text-main);
+        letter-spacing: -0.02em;
+        margin: 0;
+    }
+
+    .history-title-group p {
+        font-size: 0.85rem;
+        color: var(--text-muted);
+        margin: 4px 0 0;
+    }
+
+    .history-header-actions {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+    }
+
+    /* Buttons */
+    .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        padding: 9px 16px;
+        border-radius: 10px;
+        font-size: 0.85rem;
+        font-weight: 700;
+        text-decoration: none;
+        cursor: pointer;
+        border: 1px solid transparent;
+        transition: all 0.15s ease;
+    }
+
+    .btn-sm {
+        padding: 7px 12px;
+        font-size: 0.82rem;
+    }
+
+    .btn-primary {
+        background: #0f172a;
+        color: #ffffff;
+    }
+
+    .btn-primary:hover {
+        background: #1e293b;
+    }
+
+    .btn-blue {
+        background: #2563eb;
+        color: #ffffff;
+    }
+
+    .btn-blue:hover {
+        background: #1d4ed8;
+    }
+
+    .btn-outline {
+        background: #ffffff;
+        color: var(--text-main);
+        border-color: var(--border);
+    }
+
+    .btn-outline:hover {
+        background: #f8fafc;
+        border-color: #cbd5e1;
+    }
+
+    /* Quick Daily Filter Strip */
+    .daily-pills-strip {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin-bottom: 16px;
+        padding: 12px 14px;
+        background: #f8fafc;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+    }
+
+    .daily-pills-title {
+        font-size: 0.74rem;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        color: var(--text-muted);
+        margin-right: 4px;
+    }
+
+    .daily-pill-link {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 5px 11px;
+        border-radius: 999px;
+        font-size: 0.78rem;
+        font-weight: 700;
+        text-decoration: none;
+        color: var(--text-main);
+        background: #ffffff;
+        border: 1px solid var(--border);
+        transition: all 0.15s ease;
+    }
+
+    .daily-pill-link:hover,
+    .daily-pill-link.active {
+        background: #0f172a;
+        color: #ffffff;
+        border-color: #0f172a;
+    }
+
+    .daily-pill-count {
+        font-size: 0.7rem;
+        font-weight: 800;
+        padding: 1px 6px;
+        border-radius: 999px;
+        background: #e2e8f0;
+        color: #334155;
+    }
+
+    .daily-pill-link.active .daily-pill-count,
+    .daily-pill-link:hover .daily-pill-count {
+        background: rgba(255, 255, 255, 0.2);
+        color: #ffffff;
+    }
+
+    /* Filter Toolbar */
+    .filter-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin-bottom: 18px;
+    }
+
+    .search-group {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex: 1;
+        min-width: 260px;
+    }
+
+    .filter-input {
+        flex: 1;
+        padding: 9px 14px;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        font-size: 0.86rem;
+        color: var(--text-main);
+        background: #f8fafc;
+        outline: none;
+    }
+
+    .filter-input:focus {
+        border-color: #2563eb;
+        background: #ffffff;
+    }
+
+    .filter-select {
+        padding: 9px 14px;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        font-size: 0.85rem;
+        font-weight: 700;
+        color: var(--text-main);
+        background: #ffffff;
+        cursor: pointer;
+        outline: none;
+    }
+
+    /* Calendar Date Filter Popover */
+    .cal-filter-wrap {
+        position: relative;
+        display: inline-block;
+    }
+
+    .cal-trigger-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 9px 14px;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        font-size: 0.85rem;
+        font-weight: 700;
+        color: var(--text-main);
+        background: #ffffff;
+        cursor: pointer;
+        transition: all 0.15s ease;
+        white-space: nowrap;
+    }
+
+    .cal-trigger-btn:hover {
+        border-color: #94a3b8;
+        background: #f8fafc;
+    }
+
+    .cal-trigger-btn.has-filter {
+        border-color: #2563eb;
+        background: #eff6ff;
+        color: #1d4ed8;
+    }
+
+    .cal-popover {
+        position: absolute;
+        top: calc(100% + 8px);
+        right: 0;
+        width: 340px;
+        max-width: 92vw;
+        background: #ffffff;
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        box-shadow: 0 20px 40px -10px rgba(15, 23, 42, 0.2);
+        z-index: 500;
+        display: none;
+        padding: 16px;
+    }
+
+    .cal-popover.open {
+        display: block;
+    }
+
+    .cal-mode-tabs {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 4px;
+        background: #f1f5f9;
+        padding: 4px;
+        border-radius: 10px;
+        margin-bottom: 14px;
+    }
+
+    .cal-mode-tab {
+        padding: 7px 6px;
+        border: none;
+        border-radius: 7px;
+        background: transparent;
+        font-size: 0.74rem;
+        font-weight: 700;
+        color: var(--text-muted);
+        cursor: pointer;
+        text-align: center;
+    }
+
+    .cal-mode-tab.active {
+        background: #0f172a;
+        color: #ffffff;
+    }
+
+    .cal-panel {
+        display: none;
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    .cal-panel.active {
+        display: flex;
+    }
+
+    .cal-field-label {
+        font-size: 0.73rem;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.4px;
+        color: var(--text-muted);
+        margin-bottom: 4px;
+        display: block;
+    }
+
+    .cal-input {
+        width: 100%;
+        padding: 9px 12px;
+        border: 1px solid var(--border);
+        border-radius: 9px;
+        font-size: 0.86rem;
+        font-weight: 600;
+        color: var(--text-main);
+        background: #f8fafc;
+        outline: none;
+        box-sizing: border-box;
+    }
+
+    .cal-quick-chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+    }
+
+    .cal-chip-btn {
+        padding: 5px 10px;
+        font-size: 0.74rem;
+        font-weight: 700;
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        background: #ffffff;
+        color: var(--text-secondary);
+        cursor: pointer;
+    }
+
+    .cal-chip-btn:hover {
+        border-color: #2563eb;
+        color: #1d4ed8;
+        background: #eff6ff;
+    }
+
+    .cal-popover-footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-top: 16px;
+        padding-top: 12px;
+        border-top: 1px solid var(--border);
+    }
+
+    /* Table */
+    .table-wrap {
+        overflow-x: auto;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+    }
+
+    table {
+        width: 100%;
+        border-collapse: collapse;
+        text-align: left;
+    }
+
+    thead {
+        background: #f8fafc;
+        border-bottom: 1px solid var(--border);
+    }
+
+    th {
+        padding: 12px 16px;
+        font-size: 0.73rem;
+        font-weight: 800;
+        color: var(--text-muted);
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        white-space: nowrap;
+    }
+
+    td {
+        padding: 13px 16px;
+        font-size: 0.86rem;
+        border-bottom: 1px solid #f1f5f9;
+        vertical-align: middle;
+        color: var(--text-main);
+    }
+
+    tr:last-child td {
+        border-bottom: none;
+    }
+
+    tr:hover td {
+        background: #fbfcfe;
+    }
+
+    .barcode-pill {
+        display: inline-block;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 0.73rem;
+        color: #475569;
+        background: #f1f5f9;
+        padding: 2px 7px;
+        border-radius: 5px;
+        margin-top: 3px;
+    }
+
+    .action-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 3px 10px;
+        border-radius: 999px;
+        font-size: 0.74rem;
+        font-weight: 800;
+        white-space: nowrap;
+    }
+
+    .badge-added     { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
+    .badge-restocked { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; }
+    .badge-imported  { background: #f5f3ff; color: #6d28d9; border: 1px solid #ddd6fe; }
+
+    .qty-added-badge {
+        display: inline-block;
+        padding: 3px 9px;
+        border-radius: 7px;
+        font-weight: 800;
+        font-size: 0.82rem;
+        background: #ecfdf5;
+        color: #059669;
+    }
+
+    .stock-change-text {
+        font-size: 0.8rem;
+        font-weight: 600;
+        color: var(--text-muted);
+        white-space: nowrap;
+    }
+
+    /* Pagination */
+    .pagination-wrap {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin-top: 18px;
+    }
+
+    .pagination-info {
+        font-size: 0.83rem;
+        color: var(--text-muted);
+    }
+
+    .pagination-bar {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+    }
+
+    .page-link {
+        padding: 7px 12px;
+        border-radius: 8px;
+        font-size: 0.82rem;
+        font-weight: 700;
+        text-decoration: none;
+        color: var(--text-main);
+        background: #ffffff;
+        border: 1px solid var(--border);
+    }
+
+    .page-link:hover {
+        background: #f1f5f9;
+    }
+
+    .page-link.active {
+        background: #0f172a;
+        color: #ffffff;
+        border-color: #0f172a;
+    }
+
+    .page-link.disabled {
+        opacity: 0.45;
+        pointer-events: none;
+    }
+
+    /* View Tab Switcher */
+    .history-tabs-bar {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        background: #f1f5f9;
+        padding: 4px;
+        border-radius: 12px;
+        margin-bottom: 16px;
+    }
+
+    .history-tab-link {
+        padding: 8px 16px;
+        border-radius: 9px;
+        font-size: 0.84rem;
+        font-weight: 700;
+        text-decoration: none;
+        color: var(--text-muted);
+        transition: all 0.15s ease;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+    }
+
+    .history-tab-link:hover {
+        color: var(--text-main);
+    }
+
+    .history-tab-link.active {
+        background: #0f172a;
+        color: #ffffff;
+        box-shadow: 0 2px 6px rgba(15, 23, 42, 0.18);
+    }
+</style>
+
+<div class="history-container">
+    <!-- KPI Summary Cards -->
+    <div class="kpi-grid">
+        <div class="kpi-card">
+            <div class="kpi-header">
+                <span class="kpi-label">{% if view_tab == 'stock_in' %}Stock-In Entries{% else %}Products Listed{% endif %}</span>
+                <span class="kpi-icon kpi-icon-emerald">✨</span>
+            </div>
+            <div class="kpi-value">{{ total_products_added }} <span class="kpi-unit">{% if view_tab == 'stock_in' %}logs{% else %}items{% endif %}</span></div>
+            <div class="kpi-sub">{{ date_filter_label }} &bull; {{ distinct_dates_count }} day{{ distinct_dates_count|pluralize }}</div>
+        </div>
+
+        <div class="kpi-card">
+            <div class="kpi-header">
+                <span class="kpi-label">{% if view_tab == 'stock_in' %}Total Units Added{% else %}Est. Total Entered{% endif %}</span>
+                <span class="kpi-icon kpi-icon-blue">📥</span>
+            </div>
+            <div class="kpi-value">{% if view_tab == 'stock_in' %}+{% endif %}{{ total_est_entered }} <span class="kpi-unit">pcs</span></div>
+            <div class="kpi-sub">{% if view_tab == 'stock_in' %}Exact units logged as added/restocked{% else %}Current Stock ({{ total_stock_units }}) + Sold ({{ total_sold_units }}){% endif %}</div>
+        </div>
+
+        <div class="kpi-card">
+            <div class="kpi-header">
+                <span class="kpi-label">{% if view_tab == 'stock_in' %}Dates Recorded{% else %}Current Stock on Hand{% endif %}</span>
+                <span class="kpi-icon kpi-icon-purple">📦</span>
+            </div>
+            {% if view_tab == 'stock_in' %}
+            <div class="kpi-value">{{ distinct_dates_count }} <span class="kpi-unit">day{{ distinct_dates_count|pluralize }}</span></div>
+            <div class="kpi-sub">Active dates with stock-in entries</div>
+            {% else %}
+            <div class="kpi-value">{{ total_stock_units }} <span class="kpi-unit">pcs</span></div>
+            <div class="kpi-sub">{{ total_sold_units }} pcs sold so far</div>
+            {% endif %}
+        </div>
+
+        <div class="kpi-card">
+            <div class="kpi-header">
+                <span class="kpi-label">{% if view_tab == 'stock_in' %}Added Stock Value{% else %}Current Stock Value{% endif %}</span>
+                <span class="kpi-icon kpi-icon-amber">💰</span>
+            </div>
+            <div class="kpi-value">&#8369;{{ total_stock_value|floatformat:2 }}</div>
+            <div class="kpi-sub">{% if view_tab == 'stock_in' %}Retail value of logged additions{% else %}Retail value of remaining stock{% endif %}</div>
+        </div>
+    </div>
+
+    <!-- Main Inventory History Card -->
+    <div class="history-card">
+        <div class="history-header">
+            <div class="history-title-group">
+                <h1>📜 Inventory History</h1>
+                <p>
+                    {% if view_tab == 'stock_in' %}
+                        Exact stock-in audit log recording every new product, restock, and Excel/CSV import going forward.
+                    {% else %}
+                        Products from the Product table with Date Added, Current Stock, Total Sold, and Estimated Total Entered (Stock + Sold).
+                    {% endif %}
+                </p>
+            </div>
+            <div class="history-header-actions">
+                <a href="{% url 'export_inventory_history_csv' %}?tab={{ view_tab }}&amp;date_field={{ date_field }}&amp;date_mode={{ date_mode }}&amp;single_date={{ single_date|default:'' }}&amp;start_date={{ start_date|default:'' }}&amp;end_date={{ end_date|default:'' }}&amp;month_filter={{ month_filter|default:'' }}&amp;custom_days={{ custom_days|default:'' }}&amp;category={{ category_filter }}&amp;action={{ action_filter }}&amp;q={{ search_query|default:'' }}" class="btn btn-blue">
+                    <span>⬇️ Export CSV</span>
+                </a>
+                <a href="{% url 'inventory' %}" class="btn btn-outline">
+                    <span>📦 Back to Inventory</span>
+                </a>
+            </div>
+        </div>
+
+        <!-- Tab Switcher: Product Table vs Stock-In Log -->
+        <div class="history-tabs-bar">
+            <a href="{% url 'inventory_history' %}?tab=products&amp;date_field={{ date_field }}" class="history-tab-link {% if view_tab == 'products' %}active{% endif %}">
+                <span>📦 Product Table</span>
+            </a>
+            <a href="{% url 'inventory_history' %}?tab=stock_in" class="history-tab-link {% if view_tab == 'stock_in' %}active{% endif %}">
+                <span>➕ Stock-In Log</span>
+            </a>
+        </div>
+
+        <!-- Quick Daily Date Pills -->
+        {% if daily_quick_summary %}
+        <div class="daily-pills-strip">
+            <span class="daily-pills-title">
+                {% if view_tab == 'stock_in' %}Stock-In Dates:{% elif date_field == 'created' %}Dates Added:{% elif date_field == 'updated' %}Dates Updated:{% else %}Activity Dates:{% endif %}
+            </span>
+            <a href="{% url 'inventory_history' %}?tab={{ view_tab }}{% if view_tab == 'products' %}&amp;date_field={{ date_field }}&amp;category={{ category_filter }}{% else %}&amp;action={{ action_filter }}{% endif %}{% if search_query %}&amp;q={{ search_query }}{% endif %}" class="daily-pill-link {% if not has_date_filter %}active{% endif %}">All Dates</a>
+            {% for d in daily_quick_summary %}
+            <a href="?tab={{ view_tab }}{% if view_tab == 'products' %}&amp;date_field={{ date_field }}&amp;category={{ category_filter }}{% else %}&amp;action={{ action_filter }}{% endif %}&amp;date_mode=day&amp;single_date={{ d.date_iso }}&amp;q={{ search_query|default:'' }}"
+               class="daily-pill-link {% if date_mode == 'day' and single_date == d.date_iso %}active{% endif %}">
+                <span>{{ d.date_label }}</span>
+                <span class="daily-pill-count">{{ d.products_count }} {% if view_tab == 'stock_in' %}(+{{ d.stock_sum }} pcs){% else %}item{{ d.products_count|pluralize }}{% endif %}</span>
+            </a>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        <!-- Filter & Search Bar -->
+        <form method="GET" action="{% url 'inventory_history' %}" class="filter-bar" id="historyFilterForm">
+            <input type="hidden" name="tab" value="{{ view_tab }}">
+            <input type="hidden" name="date_mode" id="dateModeInput" value="{{ date_mode|default:'all' }}">
+
+            <div class="search-group">
+                <input type="search" name="q" class="filter-input"
+                    placeholder="Search by product name, master code, category, or variant..."
+                    value="{{ search_query|default:'' }}">
+                <button type="submit" class="btn btn-primary btn-sm">Search</button>
+                {% if search_query or has_date_filter or category_filter != 'all' or action_filter != 'ALL' %}
+                <a href="{% url 'inventory_history' %}?tab={{ view_tab }}" class="btn btn-outline btn-sm">Clear</a>
+                {% endif %}
+            </div>
+
+            <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+                {% if view_tab == 'products' %}
+                <!-- Date Field Mode (Created vs Updated) -->
+                <select name="date_field" class="filter-select" onchange="this.form.submit()" title="Choose which product timestamp to filter by">
+                    <option value="created" {% if date_field == 'created' %}selected{% endif %}>✨ By Date Added</option>
+                    <option value="updated" {% if date_field == 'updated' %}selected{% endif %}>🕒 By Last Updated</option>
+                    <option value="both" {% if date_field == 'both' %}selected{% endif %}>📅 Added or Updated</option>
+                </select>
+                {% endif %}
+
+                <!-- Calendar Date Filter Popover -->
+                <div class="cal-filter-wrap" id="calFilterWrap">
+                    <button type="button" class="cal-trigger-btn {% if has_date_filter %}has-filter{% endif %}" onclick="toggleCalPopover()">
+                        <span>📅</span>
+                        <span>{{ date_filter_label|default:"All Dates" }}</span>
+                        <span style="font-size: 0.72rem; opacity: 0.7;">▾</span>
+                    </button>
+
+                    <div class="cal-popover" id="calPopover">
+                        <div class="cal-mode-tabs">
+                            <button type="button" class="cal-mode-tab {% if date_mode == 'day' or date_mode == 'all' %}active{% endif %}" data-mode="day" onclick="switchCalTab('day')">Day</button>
+                            <button type="button" class="cal-mode-tab {% if date_mode == 'range' %}active{% endif %}" data-mode="range" onclick="switchCalTab('range')">Range</button>
+                            <button type="button" class="cal-mode-tab {% if date_mode == 'month' %}active{% endif %}" data-mode="month" onclick="switchCalTab('month')">Month</button>
+                            <button type="button" class="cal-mode-tab {% if date_mode == 'custom_days' %}active{% endif %}" data-mode="custom_days" onclick="switchCalTab('custom_days')">Custom Days</button>
+                        </div>
+
+                        <div class="cal-panel {% if date_mode == 'day' or date_mode == 'all' %}active{% endif %}" id="calPanelDay">
+                            <div>
+                                <label class="cal-field-label" for="singleDateInput">Pick a Date</label>
+                                <input type="date" name="single_date" id="singleDateInput" class="cal-input" value="{{ single_date|default:'' }}">
+                            </div>
+                            <div class="cal-quick-chips">
+                                <button type="button" class="cal-chip-btn" onclick="setQuickDay(0)">Today</button>
+                                <button type="button" class="cal-chip-btn" onclick="setQuickDay(1)">Yesterday</button>
+                            </div>
+                        </div>
+
+                        <div class="cal-panel {% if date_mode == 'range' %}active{% endif %}" id="calPanelRange">
+                            <div>
+                                <label class="cal-field-label" for="startDateInput">From Date</label>
+                                <input type="date" name="start_date" id="startDateInput" class="cal-input" value="{{ start_date|default:'' }}">
+                            </div>
+                            <div>
+                                <label class="cal-field-label" for="endDateInput">To Date</label>
+                                <input type="date" name="end_date" id="endDateInput" class="cal-input" value="{{ end_date|default:'' }}">
+                            </div>
+                        </div>
+
+                        <div class="cal-panel {% if date_mode == 'month' %}active{% endif %}" id="calPanelMonth">
+                            <div>
+                                <label class="cal-field-label" for="monthFilterInput">Select Month</label>
+                                <input type="month" name="month_filter" id="monthFilterInput" class="cal-input" value="{{ month_filter|default:'' }}">
+                            </div>
+                        </div>
+
+                        <div class="cal-panel {% if date_mode == 'custom_days' %}active{% endif %}" id="calPanelCustomDays">
+                            <div>
+                                <label class="cal-field-label" for="customDaysInput">Last N Days</label>
+                                <input type="number" name="custom_days" id="customDaysInput" class="cal-input" min="1" max="365" placeholder="e.g. 7" value="{{ custom_days|default:'' }}">
+                            </div>
+                            <div class="cal-quick-chips">
+                                <button type="button" class="cal-chip-btn" onclick="setQuickCustomDays(3)">Last 3 Days</button>
+                                <button type="button" class="cal-chip-btn" onclick="setQuickCustomDays(7)">Last 7 Days</button>
+                                <button type="button" class="cal-chip-btn" onclick="setQuickCustomDays(14)">Last 14 Days</button>
+                                <button type="button" class="cal-chip-btn" onclick="setQuickCustomDays(30)">Last 30 Days</button>
+                            </div>
+                        </div>
+
+                        <div class="cal-popover-footer">
+                            <button type="button" class="btn btn-outline btn-sm" onclick="resetCalFilter()">All Dates</button>
+                            <button type="button" class="btn btn-primary btn-sm" onclick="applyCalFilter()">Apply Filter</button>
+                        </div>
+                    </div>
+                </div>
+
+                {% if view_tab == 'stock_in' %}
+                <!-- Action Filter -->
+                <select name="action" class="filter-select" onchange="this.form.submit()">
+                    <option value="ALL" {% if action_filter == 'ALL' %}selected{% endif %}>All Actions</option>
+                    <option value="ADDED" {% if action_filter == 'ADDED' %}selected{% endif %}>✨ New Product Added</option>
+                    <option value="RESTOCKED" {% if action_filter == 'RESTOCKED' %}selected{% endif %}>➕ Stock Added</option>
+                    <option value="IMPORTED" {% if action_filter == 'IMPORTED' %}selected{% endif %}>📥 Excel/CSV Import</option>
+                </select>
+                {% else %}
+                <!-- Category Filter -->
+                <select name="category" class="filter-select" onchange="this.form.submit()">
+                    <option value="all" {% if category_filter == 'all' %}selected{% endif %}>📂 All Categories</option>
+                    {% for cat in all_categories %}
+                    <option value="{{ cat.slug }}" {% if category_filter == cat.slug %}selected{% endif %}>{{ cat.icon|default:"✨" }} {{ cat.name }}</option>
+                    {% endfor %}
+                </select>
+                {% endif %}
+
+                <!-- Rows Per Page -->
+                <select name="per_page" class="filter-select" onchange="this.form.submit()">
+                    <option value="10" {% if per_page == 10 %}selected{% endif %}>10 per page</option>
+                    <option value="15" {% if per_page == 15 %}selected{% endif %}>15 per page</option>
+                    <option value="25" {% if per_page == 25 %}selected{% endif %}>25 per page</option>
+                    <option value="50" {% if per_page == 50 %}selected{% endif %}>50 per page</option>
+                </select>
+            </div>
+        </form>
+
+        <!-- Data Table -->
+        <div class="table-wrap">
+            {% if view_tab == 'stock_in' %}
+            <table>
+                <thead>
+                    <tr>
+                        <th style="min-width: 145px;">Date &amp; Time</th>
+                        <th style="min-width: 260px;">Product &amp; Master Code</th>
+                        <th style="min-width: 130px;">Action</th>
+                        <th style="min-width: 110px;">Category</th>
+                        <th style="text-align: center; min-width: 105px;">Qty Added</th>
+                        <th style="text-align: center; min-width: 135px;">Stock Change</th>
+                        <th style="text-align: right; min-width: 105px;">Unit Price</th>
+                        <th style="min-width: 170px;">Notes</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for entry in products_history %}
+                    <tr>
+                        <td>
+                            <div style="font-weight: 700; color: var(--text-main);">{{ entry.created_at|date:"M d, Y" }}</div>
+                            <div style="font-size: 0.76rem; color: var(--text-muted);">{{ entry.created_at|date:"h:i A" }}</div>
+                        </td>
+                        <td>
+                            <div style="font-weight: 700; color: var(--text-main);">{{ entry.product_name }}</div>
+                            {% if entry.barcode %}
+                            <span class="barcode-pill">{{ entry.barcode }}</span>
+                            {% endif %}
+                            {% if entry.variant_summary and entry.variant_summary != 'Standard' %}
+                            <span style="font-size: 0.74rem; color: var(--text-muted); margin-left: 6px;">({{ entry.variant_summary }})</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if entry.action == 'ADDED' %}
+                                <span class="action-badge badge-added">✨ New Product</span>
+                            {% elif entry.action == 'RESTOCKED' %}
+                                <span class="action-badge badge-restocked">➕ Restocked</span>
+                            {% else %}
+                                <span class="action-badge badge-imported">📥 Imported</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <span style="font-size: 0.82rem; font-weight: 600; color: var(--text-secondary);">{{ entry.category|default:"—" }}</span>
+                        </td>
+                        <td style="text-align: center;">
+                            <span class="qty-added-badge">+{{ entry.quantity_added }} pcs</span>
+                        </td>
+                        <td style="text-align: center;">
+                            <span class="stock-change-text">{{ entry.previous_stock }} &rarr; <strong style="color: var(--text-main);">{{ entry.new_stock }} pcs</strong></span>
+                        </td>
+                        <td style="text-align: right; font-weight: 700;">
+                            &#8369;{{ entry.price|floatformat:2 }}
+                        </td>
+                        <td style="font-size: 0.8rem; color: var(--text-muted);">
+                            {{ entry.notes|default:"—" }}
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="8" style="text-align: center; padding: 48px 16px; color: var(--text-muted);">
+                            <div style="font-size: 1.08rem; font-weight: 700; color: var(--text-main); margin-bottom: 6px;">No stock-in logs found for this filter</div>
+                            <p style="font-size: 0.86rem;">Every new product, restock, or Excel/CSV import will automatically appear here.</p>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            {% else %}
+            <table>
+                <thead>
+                    <tr>
+                        <th style="min-width: 140px;">Date Added</th>
+                        <th style="min-width: 260px;">Product &amp; Master Code</th>
+                        <th style="min-width: 115px;">Category</th>
+                        <th style="text-align: center; min-width: 115px;">Current Stock</th>
+                        <th style="text-align: center; min-width: 100px;">Total Sold</th>
+                        <th style="text-align: center; min-width: 135px;">Est. Total Entered</th>
+                        <th style="text-align: right; min-width: 105px;">Unit Price</th>
+                        <th style="min-width: 140px;">Last Updated</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in products_history %}
+                    <tr>
+                        <td>
+                            <div style="font-weight: 700; color: var(--text-main);">{{ item.created_at|date:"M d, Y" }}</div>
+                            <div style="font-size: 0.76rem; color: var(--text-muted);">{{ item.created_at|date:"h:i A" }}</div>
+                        </td>
+                        <td>
+                            <div style="font-weight: 700; color: var(--text-main);">{{ item.name }}</div>
+                            {% if item.barcode %}
+                            <span class="barcode-pill">{{ item.barcode }}</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <span style="font-size: 0.82rem; font-weight: 600; color: var(--text-secondary);">{{ item.category_display }}</span>
+                        </td>
+                        <td style="text-align: center;">
+                            {% if item.total_stock <= 0 %}
+                                <span class="action-badge" style="background: #fee2e2; color: #b91c1c; border: 1px solid #fecaca;">0 pcs (Out)</span>
+                            {% elif item.total_stock <= 5 %}
+                                <span class="action-badge" style="background: #fef3c7; color: #b45309; border: 1px solid #fde68a;">{{ item.total_stock }} pcs (Low)</span>
+                            {% else %}
+                                <span class="qty-added-badge">{{ item.total_stock }} pcs</span>
+                            {% endif %}
+                        </td>
+                        <td style="text-align: center; font-weight: 700; color: var(--text-secondary);">
+                            {{ item.units_sold_total }} pcs
+                        </td>
+                        <td style="text-align: center;">
+                            <span style="font-weight: 800; color: #1d4ed8; background: #eff6ff; padding: 3px 9px; border-radius: 7px; font-size: 0.82rem;">
+                                {{ item.est_total_entered }} pcs
+                            </span>
+                        </td>
+                        <td style="text-align: right; font-weight: 700;">
+                            &#8369;{{ item.selling_price|floatformat:2 }}
+                        </td>
+                        <td>
+                            <div style="font-size: 0.8rem; font-weight: 600; color: var(--text-secondary);">{{ item.updated_at|date:"M d, Y" }}</div>
+                            <div style="font-size: 0.74rem; color: var(--text-muted);">{{ item.updated_at|date:"h:i A" }}</div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="8" style="text-align: center; padding: 48px 16px; color: var(--text-muted);">
+                            <div style="font-size: 1.08rem; font-weight: 700; color: var(--text-main); margin-bottom: 6px;">No products found for this date</div>
+                            <p style="font-size: 0.86rem;">Try selecting another date on the calendar or clearing the active filter.</p>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            {% endif %}
+        </div>
+
+        <!-- Pagination -->
+        {% if page_obj.paginator.count > 0 %}
+        <div class="pagination-wrap">
+            <div class="pagination-info">
+                Showing <strong>{{ page_obj.start_index }}</strong> to <strong>{{ page_obj.end_index }}</strong> of <strong>{{ page_obj.paginator.count }}</strong> {% if view_tab == 'stock_in' %}entries{% else %}products{% endif %}
+            </div>
+            <div class="pagination-bar">
+                {% if page_obj.has_previous %}
+                    <a href="?tab={{ view_tab }}&amp;date_field={{ date_field }}&amp;date_mode={{ date_mode }}&amp;single_date={{ single_date|default:'' }}&amp;start_date={{ start_date|default:'' }}&amp;end_date={{ end_date|default:'' }}&amp;month_filter={{ month_filter|default:'' }}&amp;custom_days={{ custom_days|default:'' }}&amp;category={{ category_filter }}&amp;action={{ action_filter }}&amp;q={{ search_query|default:'' }}&amp;per_page={{ per_page }}&amp;page={{ page_obj.previous_page_number }}" class="page-link">&laquo; Prev</a>
+                {% else %}
+                    <span class="page-link disabled">&laquo; Prev</span>
+                {% endif %}
+
+                {% for num in page_obj.paginator.page_range %}
+                    <a href="?tab={{ view_tab }}&amp;date_field={{ date_field }}&amp;date_mode={{ date_mode }}&amp;single_date={{ single_date|default:'' }}&amp;start_date={{ start_date|default:'' }}&amp;end_date={{ end_date|default:'' }}&amp;month_filter={{ month_filter|default:'' }}&amp;custom_days={{ custom_days|default:'' }}&amp;category={{ category_filter }}&amp;action={{ action_filter }}&amp;q={{ search_query|default:'' }}&amp;per_page={{ per_page }}&amp;page={{ num }}"
+                        class="page-link {% if page_obj.number == num %}active{% endif %}">{{ num }}</a>
+                {% endfor %}
+
+                {% if page_obj.has_next %}
+                    <a href="?tab={{ view_tab }}&amp;date_field={{ date_field }}&amp;date_mode={{ date_mode }}&amp;single_date={{ single_date|default:'' }}&amp;start_date={{ start_date|default:'' }}&amp;end_date={{ end_date|default:'' }}&amp;month_filter={{ month_filter|default:'' }}&amp;custom_days={{ custom_days|default:'' }}&amp;category={{ category_filter }}&amp;action={{ action_filter }}&amp;q={{ search_query|default:'' }}&amp;per_page={{ per_page }}&amp;page={{ page_obj.next_page_number }}" class="page-link">Next &raquo;</a>
+                {% else %}
+                    <span class="page-link disabled">Next &raquo;</span>
+                {% endif %}
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<script>
+    let activeCalMode = '{{ date_mode|default:"all" }}';
+    if (activeCalMode === 'all') activeCalMode = 'day';
+
+    function toggleCalPopover() {
+        const pop = document.getElementById('calPopover');
+        if (pop) pop.classList.toggle('open');
+    }
+
+    function switchCalTab(mode) {
+        activeCalMode = mode;
+        document.querySelectorAll('.cal-mode-tab').forEach(function (tab) {
+            tab.classList.toggle('active', tab.getAttribute('data-mode') === mode);
+        });
+        const panelMap = {
+            day: 'calPanelDay',
+            range: 'calPanelRange',
+            month: 'calPanelMonth',
+            custom_days: 'calPanelCustomDays'
+        };
+        Object.keys(panelMap).forEach(function (k) {
+            const el = document.getElementById(panelMap[k]);
+            if (el) el.classList.toggle('active', k === mode);
+        });
+    }
+
+    function formatLocalYMD(dt) {
+        const y = dt.getFullYear();
+        const m = String(dt.getMonth() + 1).padStart(2, '0');
+        const d = String(dt.getDate()).padStart(2, '0');
+        return y + '-' + m + '-' + d;
+    }
+
+    function setQuickDay(daysAgo) {
+        const d = new Date();
+        d.setDate(d.getDate() - daysAgo);
+        const inp = document.getElementById('singleDateInput');
+        if (inp) inp.value = formatLocalYMD(d);
+        activeCalMode = 'day';
+        applyCalFilter();
+    }
+
+    function setQuickCustomDays(n) {
+        const inp = document.getElementById('customDaysInput');
+        if (inp) inp.value = n;
+        activeCalMode = 'custom_days';
+        applyCalFilter();
+    }
+
+    function resetCalFilter() {
+        const modeInput = document.getElementById('dateModeInput');
+        if (modeInput) modeInput.value = 'all';
+        ['singleDateInput', 'startDateInput', 'endDateInput', 'monthFilterInput', 'customDaysInput'].forEach(function (id) {
+            const el = document.getElementById(id);
+            if (el) el.value = '';
+        });
+        const form = document.getElementById('historyFilterForm');
+        if (form) form.submit();
+    }
+
+    function applyCalFilter() {
+        const modeInput = document.getElementById('dateModeInput');
+        if (modeInput) modeInput.value = activeCalMode;
+        const form = document.getElementById('historyFilterForm');
+        if (form) form.submit();
+    }
+
+    document.addEventListener('click', function (e) {
+        const wrap = document.getElementById('calFilterWrap');
+        const pop = document.getElementById('calPopover');
+        if (wrap && pop && !wrap.contains(e.target)) {
+            pop.classList.remove('open');
+        }
+    });
+</script>
+{% endblock %}

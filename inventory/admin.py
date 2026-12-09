@@ -7,7 +7,7 @@ from django.db import transaction
 from django.db.models import Sum
 from django.shortcuts import render, redirect
 from django.urls import path
-from .models import Product, ProductVariant, Sale, SalesOrder, Category, DeletedProductLog
+from .models import Product, ProductVariant, Sale, SalesOrder, Category, DeletedProductLog, InventoryHistory
 
 
 @admin.register(Category)
@@ -226,3 +226,10 @@ class SalesOrderAdmin(admin.ModelAdmin):
 class SaleAdmin(admin.ModelAdmin):
     list_display = ('order', 'product', 'variant_name', 'quantity_sold', 'unit_price', 'total_amount', 'sold_at')
     list_filter = ('sold_at',)
+
+
+@admin.register(InventoryHistory)
+class InventoryHistoryAdmin(admin.ModelAdmin):
+    list_display = ('created_at', 'action', 'barcode', 'product_name', 'quantity_added', 'previous_stock', 'new_stock', 'price')
+    list_filter = ('action', 'created_at')
+    search_fields = ('product_name', 'barcode', 'category', 'notes')
