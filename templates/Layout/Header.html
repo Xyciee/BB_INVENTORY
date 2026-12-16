@@ -2,38 +2,50 @@
     <!-- Primary Dark Navbar -->
     <div class="navbar">
         <div class="navbar-container">
-            <a href="{% url 'pos' %}" class="navbar-brand">
+            <a href="{% url uac_home_url|default:'pos' %}" class="navbar-brand">
                 <span class="navbar-brand-title">
                     BABY BRIGHT
                 </span>
             </a>
 
             <nav class="navbar-nav" id="navbarNav">
+                {% if uac_perms.pos %}
                 <a href="{% url 'pos' %}"
                     class="nav-link {% if current_page == 'pos' or current_page == 'analytics' %}active{% endif %}"
                     title="Point of Sale &amp; Catalog">
                     <span>POS / Catalog</span>
                 </a>
+                {% endif %}
+                {% if uac_perms.inventory %}
                 <a href="{% url 'inventory' %}" class="nav-link {% if current_page == 'inventory' %}active{% endif %}"
                     title="Inventory Database">
                     <span>Inventory</span>
                 </a>
+                {% endif %}
+                {% if uac_perms.variants %}
                 <a href="{% url 'variants' %}" class="nav-link {% if current_page == 'variants' %}active{% endif %}"
                     title="Product Variants">
                     <span>Product Variants</span>
                 </a>
+                {% endif %}
+                {% if uac_perms.stock_adjustment %}
                 <a href="{% url 'stock_adjustment' %}" class="nav-link {% if current_page == 'stock_adjustment' %}active{% endif %}"
                     title="Stock Adjustment">
                     <span>Stock Adjustment</span>
                 </a>
+                {% endif %}
+                {% if uac_perms.sales %}
                 <a href="{% url 'sales' %}" class="nav-link {% if current_page == 'sales' %}active{% endif %}"
                     title="Sales Records">
                     <span>Transactions</span>
                 </a>
+                {% endif %}
+                {% if uac_perms.analytics %}
                 <a href="{% url 'analytics_dashboard' %}"
                     class="nav-link {% if current_page == 'analytics_dashboard' %}active{% endif %}" title="Analytics">
                     <span>Analytics</span>
                 </a>
+                {% endif %}
             </nav>
 
             <div class="navbar-right-tools">
@@ -41,6 +53,9 @@
                     <span id="navbarLiveClock">Loading clock...</span>
                 </div>
                 {% if request.user.is_authenticated %}
+                <span class="navbar-role-badge {% if uac_perms.is_admin %}role-badge-admin{% else %}role-badge-cashier{% endif %}" title="Signed in as {{ request.user.username }}">
+                    {{ uac_perms.role_label }}
+                </span>
                 <button type="button" class="navbar-logout-btn" onclick="openLogoutModal()"
                     title="Sign out ({{ request.user.username }})">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -50,13 +65,36 @@
                     </svg>
                     <span>Logout</span>
                 </button>
+                {% if uac_perms.uac %}
+                <a href="{% url 'uac' %}"
+                    class="navbar-audit-icon-btn {% if current_page == 'uac' %}active{% endif %}"
+                    title="User Access Control (UAC)" aria-label="User Access Control">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                        <circle cx="12" cy="10" r="2.2"></circle>
+                        <path d="M8.5 16c.8-1.6 2-2.3 3.5-2.3s2.7.7 3.5 2.3"></path>
+                    </svg>
+                </a>
+                {% endif %}
+                {% if uac_perms.audit_logs %}
+                <a href="{% url 'audit_logs' %}"
+                    class="navbar-audit-icon-btn {% if current_page == 'audit_logs' %}active{% endif %}"
+                    title="Audit Logs" aria-label="Audit Logs">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"></path>
+                        <rect x="9" y="3" width="6" height="4" rx="1"></rect>
+                        <line x1="9" y1="12" x2="15" y2="12"></line>
+                        <line x1="9" y1="16" x2="13" y2="16"></line>
+                    </svg>
+                </a>
+                {% endif %}
                 {% endif %}
             </div>
         </div>
     </div>
 
     <!-- Secondary Product Category Filter Navbar (Shown on POS and Inventory) -->
-    {% if current_page != 'sales' and current_page != 'variants' and current_page != 'analytics_dashboard' and current_page != 'stock_adjustment' %}
+    {% if current_page != 'sales' and current_page != 'variants' and current_page != 'analytics_dashboard' and current_page != 'stock_adjustment' and current_page != 'audit_logs' and current_page != 'uac' and current_page != 'no_access' %}
     {% with selected_cat=request.GET.category|default:"all" %}
     <div class="filter-navbar">
         <div class="filter-navbar-container">

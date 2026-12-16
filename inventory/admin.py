@@ -5,7 +5,7 @@ from django.contrib import admin, messages
 from django.db import transaction
 from django.shortcuts import render, redirect
 from django.urls import path
-from .models import Product, ProductVariant, Sale, SalesOrder, StockAdjustment
+from .models import Product, ProductVariant, Sale, SalesOrder, StockAdjustment, AuditLog, UserAccessControl
 from .views import detect_category
 
 
@@ -216,3 +216,21 @@ class StockAdjustmentAdmin(admin.ModelAdmin):
     list_display = ('created_at', 'product', 'variant_name', 'adjustment_type', 'previous_stock', 'quantity_change', 'new_stock', 'reason', 'adjusted_by')
     list_filter = ('adjustment_type', 'reason', 'created_at')
     search_fields = ('product__name', 'variant_name', 'notes', 'adjusted_by')
+
+
+@admin.register(AuditLog)
+class AuditLogAdmin(admin.ModelAdmin):
+    list_display = ('created_at', 'username', 'module', 'action', 'target_name', 'target_code', 'quantity_change', 'ip_address')
+    list_filter = ('module', 'action', 'created_at')
+    search_fields = ('username', 'target_name', 'target_code', 'details', 'ip_address')
+
+
+@admin.register(UserAccessControl)
+class UserAccessControlAdmin(admin.ModelAdmin):
+    list_display = (
+        'user', 'role', 'can_access_pos', 'can_access_inventory',
+        'can_access_variants', 'can_access_stock_adjustment',
+        'can_access_sales', 'can_access_analytics', 'can_access_audit_logs', 'updated_at'
+    )
+    list_filter = ('role',)
+    search_fields = ('user__username', 'user__email')

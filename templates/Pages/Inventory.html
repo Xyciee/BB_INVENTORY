@@ -920,11 +920,12 @@
                                         <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
                                     </svg>
                                 </button>
+                                {% if uac_perms.is_admin %}
                                 <form method="POST" action="{% url 'delete_product' item.id %}" style="display:inline;">
                                     {% csrf_token %}
                                     <button type="submit" class="btn-icon-white btn-icon-delete" title="Delete"
                                         aria-label="Delete"
-                                        onclick="return confirm('Sigurado ka bang nais mong burahin ang item na ito?');">
+                                        onclick="return confirm('Are you sure you want to permanently delete this product?');">
                                         <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"
                                             viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                                             stroke-linecap="round" stroke-linejoin="round">
@@ -936,6 +937,7 @@
                                         </svg>
                                     </button>
                                 </form>
+                                {% endif %}
                             </div>
                         </td>
                     </tr>
