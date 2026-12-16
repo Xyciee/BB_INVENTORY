@@ -139,10 +139,29 @@
         font-size: 1.15rem;
     }
 
-    .icon-emerald { background: #ecfdf5; color: #059669; border: 1px solid #a7f3d0; }
-    .icon-indigo  { background: #eef2ff; color: #4f46e5; border: 1px solid #c7d2fe; }
-    .icon-blue    { background: #eff6ff; color: #2563eb; border: 1px solid #bfdbfe; }
-    .icon-amber   { background: #fffbeb; color: #d97706; border: 1px solid #fde68a; }
+    .icon-emerald {
+        background: #ecfdf5;
+        color: #059669;
+        border: 1px solid #a7f3d0;
+    }
+
+    .icon-indigo {
+        background: #eef2ff;
+        color: #4f46e5;
+        border: 1px solid #c7d2fe;
+    }
+
+    .icon-blue {
+        background: #eff6ff;
+        color: #2563eb;
+        border: 1px solid #bfdbfe;
+    }
+
+    .icon-amber {
+        background: #fffbeb;
+        color: #d97706;
+        border: 1px solid #fde68a;
+    }
 
     .kpi-card-value {
         font-size: 1.75rem;
@@ -294,9 +313,20 @@
         color: #0f172a;
     }
 
-    .rank-1 { background: #fef3c7; color: #b45309; }
-    .rank-2 { background: #f1f5f9; color: #475569; }
-    .rank-3 { background: #ffedd5; color: #c2410c; }
+    .rank-1 {
+        background: #fef3c7;
+        color: #b45309;
+    }
+
+    .rank-2 {
+        background: #f1f5f9;
+        color: #475569;
+    }
+
+    .rank-3 {
+        background: #ffedd5;
+        color: #c2410c;
+    }
 
     .ranking-prod-name {
         font-weight: 700;
@@ -325,9 +355,23 @@
         border: 1px solid transparent;
     }
 
-    .health-healthy { background: #ecfdf5; border-color: #a7f3d0; color: #065f46; }
-    .health-warning { background: #fffbeb; border-color: #fde68a; color: #92400e; }
-    .health-danger  { background: #fef2f2; border-color: #fecaca; color: #991b1b; }
+    .health-healthy {
+        background: #ecfdf5;
+        border-color: #a7f3d0;
+        color: #065f46;
+    }
+
+    .health-warning {
+        background: #fffbeb;
+        border-color: #fde68a;
+        color: #92400e;
+    }
+
+    .health-danger {
+        background: #fef2f2;
+        border-color: #fecaca;
+        color: #991b1b;
+    }
 
     .health-pill-val {
         font-size: 1.35rem;
@@ -375,13 +419,21 @@
         border-radius: 6px;
     }
 
-    .badge-out { background: #fee2e2; color: #b91c1c; }
-    .badge-low { background: #fef3c7; color: #b45309; }
+    .badge-out {
+        background: #fee2e2;
+        color: #b91c1c;
+    }
+
+    .badge-low {
+        background: #fef3c7;
+        color: #b45309;
+    }
 
     @media (max-width: 1024px) {
         .kpi-metrics-grid {
             grid-template-columns: repeat(2, 1fr);
         }
+
         .charts-grid-two,
         .bottom-analytics-grid {
             grid-template-columns: 1fr;
@@ -400,7 +452,7 @@
     <div class="analytics-header-wrap">
         <div class="analytics-title-group">
             <h1>
-                <span>📊 Business Analytics &amp; Reports</span>
+                <span>Business Analytics &amp; Reports</span>
             </h1>
             <p>Real-time point of sale performance, revenue trends, top sellers, and inventory health metrics.</p>
         </div>
@@ -411,11 +463,12 @@
                 <a href="?period=today" class="period-pill {% if period == 'today' %}active{% endif %}">Today</a>
                 <a href="?period=7d" class="period-pill {% if period == '7d' %}active{% endif %}">Last 7 Days</a>
                 <a href="?period=30d" class="period-pill {% if period == '30d' %}active{% endif %}">Last 30 Days</a>
-                <a href="?period=this_month" class="period-pill {% if period == 'this_month' %}active{% endif %}">This Month</a>
+                <a href="?period=this_month" class="period-pill {% if period == 'this_month' %}active{% endif %}">This
+                    Month</a>
                 <a href="?period=all" class="period-pill {% if period == 'all' %}active{% endif %}">All Time</a>
             </div>
 
-  
+
         </div>
     </div>
 
@@ -424,25 +477,24 @@
         <div class="kpi-stat-card">
             <div class="kpi-card-top">
                 <span class="kpi-card-label">Total Gross Revenue</span>
-                <div class="kpi-icon-pill icon-emerald">💰</div>
             </div>
             <div class="kpi-card-value">&#8369;{{ total_revenue|floatformat:2 }}</div>
-            <div class="kpi-card-sub">{{ period_label }} &bull; &#8369;{{ all_time_revenue|floatformat:2 }} all-time</div>
+            <div class="kpi-card-sub">{{ period_label }} &bull; &#8369;{{ all_time_revenue|floatformat:2 }} all-time
+            </div>
         </div>
 
         <div class="kpi-stat-card">
             <div class="kpi-card-top">
                 <span class="kpi-card-label">Completed Orders</span>
-                <div class="kpi-icon-pill icon-indigo">🧾</div>
             </div>
-            <div class="kpi-card-value">{{ total_orders }} <span style="font-size: 1rem; color: var(--text-muted); font-weight: 600;">orders</span></div>
+            <div class="kpi-card-value">{{ total_orders }} <span
+                    style="font-size: 1rem; color: var(--text-muted); font-weight: 600;">orders</span></div>
             <div class="kpi-card-sub">{{ period_label }} &bull; {{ all_time_orders }} lifetime orders</div>
         </div>
 
         <div class="kpi-stat-card">
             <div class="kpi-card-top">
                 <span class="kpi-card-label">Average Order Value (AOV)</span>
-                <div class="kpi-icon-pill icon-blue">💳</div>
             </div>
             <div class="kpi-card-value">&#8369;{{ avg_order_value|floatformat:2 }}</div>
             <div class="kpi-card-sub">Average spend per checkout transaction</div>
@@ -451,9 +503,9 @@
         <div class="kpi-stat-card">
             <div class="kpi-card-top">
                 <span class="kpi-card-label">Total Units Sold</span>
-                <div class="kpi-icon-pill icon-amber">🛍️</div>
             </div>
-            <div class="kpi-card-value">{{ total_units_sold }} <span style="font-size: 1rem; color: var(--text-muted); font-weight: 600;">pcs</span></div>
+            <div class="kpi-card-value">{{ total_units_sold }} <span
+                    style="font-size: 1rem; color: var(--text-muted); font-weight: 600;">pcs</span></div>
             <div class="kpi-card-sub">Product quantities sold in this period</div>
         </div>
     </div>
@@ -464,7 +516,7 @@
         <div class="chart-card">
             <div class="chart-card-header">
                 <div class="chart-card-title">
-                    <span>📈 {{ trend_chart_title }}</span>
+                    <span>{{ trend_chart_title }}</span>
                 </div>
                 <span class="chart-card-badge">{{ period_label }}</span>
             </div>
@@ -477,7 +529,7 @@
         <div class="chart-card">
             <div class="chart-card-header">
                 <div class="chart-card-title">
-                    <span>💳 Payment Methods Share</span>
+                    <span>Payment Methods Share</span>
                 </div>
                 <span class="chart-card-badge">Channels</span>
             </div>
@@ -487,32 +539,36 @@
             <!-- Custom HTML Legend -->
             <div class="payment-legend-list">
                 <div class="payment-legend-row">
-                    <span class="payment-legend-name"><span class="payment-color-dot" style="background: #10b981;"></span> Cash</span>
+                    <span class="payment-legend-name"><span class="payment-color-dot"
+                            style="background: #10b981;"></span> Cash</span>
                     <span class="payment-legend-val" id="legendCashVal">&#8369;0.00</span>
                 </div>
                 <div class="payment-legend-row">
-                    <span class="payment-legend-name"><span class="payment-color-dot" style="background: #0ea5e9;"></span> GCash</span>
+                    <span class="payment-legend-name"><span class="payment-color-dot"
+                            style="background: #0ea5e9;"></span> GCash</span>
                     <span class="payment-legend-val" id="legendGCashVal">&#8369;0.00</span>
                 </div>
                 <div class="payment-legend-row">
-                    <span class="payment-legend-name"><span class="payment-color-dot" style="background: #8b5cf6;"></span> Maya</span>
+                    <span class="payment-legend-name"><span class="payment-color-dot"
+                            style="background: #8b5cf6;"></span> Maya</span>
                     <span class="payment-legend-val" id="legendMayaVal">&#8369;0.00</span>
                 </div>
                 <div class="payment-legend-row">
-                    <span class="payment-legend-name"><span class="payment-color-dot" style="background: #f59e0b;"></span> Card</span>
+                    <span class="payment-legend-name"><span class="payment-color-dot"
+                            style="background: #f59e0b;"></span> Card</span>
                     <span class="payment-legend-val" id="legendCardVal">&#8369;0.00</span>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- Bottom Secondary Grid: Category Breakdown & Top Products -->
+    <!-- Bottom Secondary Grid: Top Products & Inventory Health -->
     <div class="bottom-analytics-grid">
         <!-- Top Best-Selling Products Ranking -->
         <div class="chart-card">
             <div class="chart-card-header">
                 <div class="chart-card-title">
-                    <span>🏆 Top Best-Selling Products</span>
+                    <span>Top Best-Selling Products</span>
                 </div>
                 <span class="chart-card-badge">Ranking</span>
             </div>
@@ -532,13 +588,15 @@
                         {% for p in top_products %}
                         <tr>
                             <td style="text-align: center;">
-                                <span class="rank-badge {% if forloop.counter == 1 %}rank-1{% elif forloop.counter == 2 %}rank-2{% elif forloop.counter == 3 %}rank-3{% endif %}">
+                                <span
+                                    class="rank-badge {% if forloop.counter == 1 %}rank-1{% elif forloop.counter == 2 %}rank-2{% elif forloop.counter == 3 %}rank-3{% endif %}">
                                     {{ forloop.counter }}
                                 </span>
                             </td>
                             <td>
                                 <div class="ranking-prod-name">{{ p.name }}</div>
-                                <div class="ranking-prod-cat">{{ p.category }} &bull; &#8369;{{ p.price|floatformat:2 }}</div>
+                                <div class="ranking-prod-cat">{{ p.variant }} &bull; &#8369;{{ p.price|floatformat:2 }}
+                                </div>
                             </td>
                             <td style="text-align: center; font-weight: 800; color: #0f172a;">
                                 {{ p.units_sold }} pcs
@@ -547,12 +605,12 @@
                                 &#8369;{{ p.revenue|floatformat:2 }}
                             </td>
                             <td style="text-align: right;">
-                                {% if p.current_stock <= 0 %}
-                                    <span class="risk-item-badge badge-out">0 pcs (Out)</span>
-                                {% elif p.current_stock <= 5 %}
-                                    <span class="risk-item-badge badge-low">{{ p.current_stock }} pcs</span>
+                                {% if p.current_stock == 0 %}
+                                <span class="risk-item-badge badge-out">0 pcs (Out)</span>
+                                {% elif 5 >= p.current_stock %}
+                                <span class="risk-item-badge badge-low">{{ p.current_stock }} pcs</span>
                                 {% else %}
-                                    <span style="font-weight: 700; color: #0f172a;">{{ p.current_stock }} pcs</span>
+                                <span style="font-weight: 700; color: #0f172a;">{{ p.current_stock }} pcs</span>
                                 {% endif %}
                             </td>
                         </tr>
@@ -571,9 +629,10 @@
         <div class="chart-card">
             <div class="chart-card-header">
                 <div class="chart-card-title">
-                    <span>📦 Inventory Health &amp; Risks</span>
+                    <span>Inventory Health &amp; Risks</span>
                 </div>
-                <a href="{% url 'inventory' %}" class="chart-card-badge" style="text-decoration: none; color: #2563eb;">View Inventory &rarr;</a>
+                <a href="{% url 'inventory' %}" class="chart-card-badge"
+                    style="text-decoration: none; color: #2563eb;">View Inventory &rarr;</a>
             </div>
 
             <!-- Health 3-Pill Summary -->
@@ -592,7 +651,8 @@
                 </div>
             </div>
 
-            <div style="font-size: 0.8rem; font-weight: 800; color: var(--text-muted); text-transform: uppercase; margin-bottom: 10px; letter-spacing: 0.5px;">
+            <div
+                style="font-size: 0.8rem; font-weight: 800; color: var(--text-muted); text-transform: uppercase; margin-bottom: 10px; letter-spacing: 0.5px;">
                 Critical Stock Replenishment Warnings
             </div>
 
@@ -601,17 +661,17 @@
                 <div class="risk-item-row">
                     <div>
                         <div class="risk-item-name">{{ item.name }}</div>
-                        <div style="font-size: 0.72rem; color: var(--text-muted);">{{ item.category_display }}</div>
+                        <div style="font-size: 0.72rem; color: var(--text-muted);">{{ item.variant|default:"Standard" }}</div>
                     </div>
-                    {% if item.total_stock <= 0 %}
-                        <span class="risk-item-badge badge-out">Out of Stock</span>
+                    {% if item.total_stock == 0 %}
+                    <span class="risk-item-badge badge-out">Out of Stock</span>
                     {% else %}
-                        <span class="risk-item-badge badge-low">{{ item.total_stock }} pcs remaining</span>
+                    <span class="risk-item-badge badge-low">{{ item.total_stock }} pcs remaining</span>
                     {% endif %}
                 </div>
                 {% empty %}
                 <div style="text-align: center; color: #059669; font-weight: 700; font-size: 0.88rem; padding: 20px;">
-                    ✓ All inventory stocks are in healthy levels!
+                    All inventory stocks are in healthy levels!
                 </div>
                 {% endfor %}
             </div>
@@ -621,132 +681,132 @@
 
 <!-- Chart.js Initialization Script -->
 <script>
-document.addEventListener('DOMContentLoaded', function () {
-    const trendLabels = {{ trend_labels_json|safe }};
-    const trendValues = {{ trend_values_json|safe }};
+    document.addEventListener('DOMContentLoaded', function () {
+        const trendLabels = JSON.parse('{{ trend_labels_json|default:"[]"|escapejs }}');
+        const trendValues = JSON.parse('{{ trend_values_json|default:"[]"|escapejs }}');
 
-    const paymentLabels = {{ payment_labels_json|safe }};
-    const paymentRevenue = {{ payment_revenue_json|safe }};
+        const paymentLabels = JSON.parse('{{ payment_labels_json|default:"[]"|escapejs }}');
+        const paymentRevenue = JSON.parse('{{ payment_revenue_json|default:"[]"|escapejs }}');
 
-    // Update custom HTML legend for Payment Methods
-    if (paymentRevenue.length >= 4) {
-        const cashVal = document.getElementById('legendCashVal');
-        const gcashVal = document.getElementById('legendGCashVal');
-        const mayaVal = document.getElementById('legendMayaVal');
-        const cardVal = document.getElementById('legendCardVal');
+        // Update custom HTML legend for Payment Methods
+        if (paymentRevenue.length >= 4) {
+            const cashVal = document.getElementById('legendCashVal');
+            const gcashVal = document.getElementById('legendGCashVal');
+            const mayaVal = document.getElementById('legendMayaVal');
+            const cardVal = document.getElementById('legendCardVal');
 
-        if (cashVal) cashVal.innerHTML = '&#8369;' + paymentRevenue[0].toFixed(2);
-        if (gcashVal) gcashVal.innerHTML = '&#8369;' + paymentRevenue[1].toFixed(2);
-        if (mayaVal) mayaVal.innerHTML = '&#8369;' + paymentRevenue[2].toFixed(2);
-        if (cardVal) cardVal.innerHTML = '&#8369;' + paymentRevenue[3].toFixed(2);
-    }
+            if (cashVal) cashVal.innerHTML = '&#8369;' + paymentRevenue[0].toFixed(2);
+            if (gcashVal) gcashVal.innerHTML = '&#8369;' + paymentRevenue[1].toFixed(2);
+            if (mayaVal) mayaVal.innerHTML = '&#8369;' + paymentRevenue[2].toFixed(2);
+            if (cardVal) cardVal.innerHTML = '&#8369;' + paymentRevenue[3].toFixed(2);
+        }
 
-    // 1. Sales Revenue Line Trend Chart
-    const trendCtx = document.getElementById('salesTrendChart');
-    if (trendCtx && typeof Chart !== 'undefined') {
-        const ctx = trendCtx.getContext('2d');
-        const gradient = ctx.createLinearGradient(0, 0, 0, 260);
-        gradient.addColorStop(0, 'rgba(37, 99, 235, 0.28)');
-        gradient.addColorStop(1, 'rgba(37, 99, 235, 0.0)');
+        // 1. Sales Revenue Line Trend Chart
+        const trendCtx = document.getElementById('salesTrendChart');
+        if (trendCtx && typeof Chart !== 'undefined') {
+            const ctx = trendCtx.getContext('2d');
+            const gradient = ctx.createLinearGradient(0, 0, 0, 260);
+            gradient.addColorStop(0, 'rgba(37, 99, 235, 0.28)');
+            gradient.addColorStop(1, 'rgba(37, 99, 235, 0.0)');
 
-        new Chart(trendCtx, {
-            type: 'line',
-            data: {
-                labels: trendLabels,
-                datasets: [{
-                    label: 'Revenue (₱)',
-                    data: trendValues,
-                    borderColor: '#2563eb',
-                    backgroundColor: gradient,
-                    borderWidth: 2.5,
-                    fill: true,
-                    tension: 0.35,
-                    pointBackgroundColor: '#2563eb',
-                    pointBorderColor: '#ffffff',
-                    pointBorderWidth: 2,
-                    pointRadius: 4,
-                    pointHoverRadius: 6,
-                }]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                plugins: {
-                    legend: { display: false },
-                    tooltip: {
-                        backgroundColor: '#0f172a',
-                        titleFont: { family: 'Plus Jakarta Sans', size: 12, weight: '700' },
-                        bodyFont: { family: 'Plus Jakarta Sans', size: 13, weight: '800' },
-                        padding: 10,
-                        cornerRadius: 8,
-                        callbacks: {
-                            label: function (ctx) {
-                                return 'Revenue: ₱' + ctx.parsed.y.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-                            }
-                        }
-                    }
+            new Chart(trendCtx, {
+                type: 'line',
+                data: {
+                    labels: trendLabels,
+                    datasets: [{
+                        label: 'Revenue (₱)',
+                        data: trendValues,
+                        borderColor: '#2563eb',
+                        backgroundColor: gradient,
+                        borderWidth: 2.5,
+                        fill: true,
+                        tension: 0.35,
+                        pointBackgroundColor: '#2563eb',
+                        pointBorderColor: '#ffffff',
+                        pointBorderWidth: 2,
+                        pointRadius: 4,
+                        pointHoverRadius: 6,
+                    }]
                 },
-                scales: {
-                    x: {
-                        grid: { display: false },
-                        ticks: { font: { family: 'Plus Jakarta Sans', size: 11, weight: '600' }, color: '#64748b' }
-                    },
-                    y: {
-                        beginAtZero: true,
-                        grid: { color: '#f1f5f9' },
-                        ticks: {
-                            font: { family: 'Plus Jakarta Sans', size: 11, weight: '600' },
-                            color: '#64748b',
-                            callback: function (val) { return '₱' + val.toLocaleString(); }
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            backgroundColor: '#0f172a',
+                            titleFont: { family: 'Plus Jakarta Sans', size: 12, weight: '700' },
+                            bodyFont: { family: 'Plus Jakarta Sans', size: 13, weight: '800' },
+                            padding: 10,
+                            cornerRadius: 8,
+                            callbacks: {
+                                label: function (ctx) {
+                                    return 'Revenue: ₱' + ctx.parsed.y.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                                }
+                            }
                         }
-                    }
-                }
-            }
-        });
-    }
-
-    // 2. Payment Method Doughnut Chart
-    const paymentCtx = document.getElementById('paymentMethodChart');
-    if (paymentCtx && typeof Chart !== 'undefined') {
-        const totalPaymentSum = paymentRevenue.reduce(function (a, b) { return a + b; }, 0);
-        const dataValues = totalPaymentSum > 0 ? paymentRevenue : [1, 0, 0, 0];
-        const colors = ['#10b981', '#0ea5e9', '#8b5cf6', '#f59e0b'];
-
-        new Chart(paymentCtx, {
-            type: 'doughnut',
-            data: {
-                labels: paymentLabels,
-                datasets: [{
-                    data: dataValues,
-                    backgroundColor: colors,
-                    borderWidth: 2,
-                    borderColor: '#ffffff',
-                    hoverOffset: 4
-                }]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                cutout: '72%',
-                plugins: {
-                    legend: { display: false },
-                    tooltip: {
-                        backgroundColor: '#0f172a',
-                        titleFont: { family: 'Plus Jakarta Sans', size: 12, weight: '700' },
-                        bodyFont: { family: 'Plus Jakarta Sans', size: 13, weight: '800' },
-                        padding: 10,
-                        cornerRadius: 8,
-                        callbacks: {
-                            label: function (ctx) {
-                                const val = ctx.parsed;
-                                return ' ' + ctx.label + ': ₱' + val.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                    },
+                    scales: {
+                        x: {
+                            grid: { display: false },
+                            ticks: { font: { family: 'Plus Jakarta Sans', size: 11, weight: '600' }, color: '#64748b' }
+                        },
+                        y: {
+                            beginAtZero: true,
+                            grid: { color: '#f1f5f9' },
+                            ticks: {
+                                font: { family: 'Plus Jakarta Sans', size: 11, weight: '600' },
+                                color: '#64748b',
+                                callback: function (val) { return '₱' + val.toLocaleString(); }
                             }
                         }
                     }
                 }
-            }
-        });
-    }
-});
+            });
+        }
+
+        // 2. Payment Method Doughnut Chart
+        const paymentCtx = document.getElementById('paymentMethodChart');
+        if (paymentCtx && typeof Chart !== 'undefined') {
+            const totalPaymentSum = paymentRevenue.reduce(function (a, b) { return a + b; }, 0);
+            const dataValues = totalPaymentSum > 0 ? paymentRevenue : [1, 0, 0, 0];
+            const colors = ['#10b981', '#0ea5e9', '#8b5cf6', '#f59e0b'];
+
+            new Chart(paymentCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: paymentLabels,
+                    datasets: [{
+                        data: dataValues,
+                        backgroundColor: colors,
+                        borderWidth: 2,
+                        borderColor: '#ffffff',
+                        hoverOffset: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '72%',
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            backgroundColor: '#0f172a',
+                            titleFont: { family: 'Plus Jakarta Sans', size: 12, weight: '700' },
+                            bodyFont: { family: 'Plus Jakarta Sans', size: 13, weight: '800' },
+                            padding: 10,
+                            cornerRadius: 8,
+                            callbacks: {
+                                label: function (ctx) {
+                                    const val = ctx.parsed;
+                                    return ' ' + ctx.label + ': ₱' + val.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+    });
 </script>
 {% endblock %}

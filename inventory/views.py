@@ -1,333 +1,100 @@
 import csv
-import io
 import json
 import re
 import uuid
 from decimal import Decimal, InvalidOperation
 import pandas as pd
 from django.contrib import messages
+from django.contrib.auth import authenticate, login, logout
+from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.http import JsonResponse, HttpResponse
 from django.shortcuts import render, redirect, get_object_or_404
-from django.db.models import Sum, Q, Count, Avg, Max, Min
+from django.db.models import Sum, Q, Count
 from django.utils import timezone
-from django.utils.text import slugify
-from .models import Product, ProductVariant, Sale, SalesOrder, Category
+from django.utils.http import url_has_allowed_host_and_scheme
+from .models import Product, ProductVariant, Sale, SalesOrder, StockAdjustment
+
+
+def login_view(request):
+    error = None
+    username_value = ''
+    next_url = request.POST.get('next') or request.GET.get('next') or ''
+
+    if request.method == 'POST':
+        username_value = request.POST.get('username', '').strip()
+        password = request.POST.get('password', '')
+        remember_me = request.POST.get('remember_me') == 'on'
+
+        if not username_value or not password:
+            error = 'Please enter both username and password.'
+        else:
+            user = authenticate(request, username=username_value, password=password)
+            if user is not None:
+                login(request, user)
+                if not remember_me:
+                    request.session.set_expiry(0)
+                else:
+                    request.session.set_expiry(1209600)
+                if next_url and url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()}):
+                    return redirect(next_url)
+                return redirect('pos')
+            else:
+                error = 'Invalid username or password. Please try again.'
+
+    return render(request, 'Pages/Login.html', {
+        'page_title': 'Sign In',
+        'error': error,
+        'username_value': username_value,
+        'next_url': next_url,
+    })
+
+
+def logout_view(request):
+    logout(request)
+    messages.info(request, 'You have been signed out.')
+    return redirect('login')
 
 
 def detect_category(name):
     cleaned = re.sub(r'(?i)\b(baby\s+bright(\s+philippines)?)\b', '', name).lower()
-    if any(k in cleaned for k in ['body', 'scrub', 'lotion', 'bath', 'cleanser', 'peeling']):
-        return 'bath_and_body'
-    elif any(k in cleaned for k in ['mist', 'spray', 'perfume']):
+    if any(k in cleaned for k in ['mist', 'spray', 'perfume', 'cologne', 'fragrance']):
         return 'fragrance'
-    elif any(k in cleaned for k in ['eyeliner', 'eye lighter', 'lashbrow', 'brow', 'eye palette', 'eye set', 'cornflower', 'eyes']):
+    if any(k in cleaned for k in ['body', 'scrub', 'lotion', 'bath', 'cleanser', 'peeling', 'sleeping mask']):
+        return 'bath_and_body'
+    if re.search(r'\b(eyeliner|eye\s*lighter|eyelighter|lashbrow|brow|eye\s*palette|eye\s*set|cornflower|eyes|mascara)\b', cleaned):
         return 'eyes'
-    elif any(k in cleaned for k in ['lip', 'tint', 'gloss', 'jelly']):
+    if any(k in cleaned for k in ['lip', 'tint', 'gloss', 'jelly', 'plump']):
         return 'lips'
-    elif any(k in cleaned for k in ['bb cream', 'powder', 'cushion', 'serum', 'foundation', 'blush', 'mask', 'facial', 'booster', 'gluta', 'aha']):
+    if any(k in cleaned for k in ['bb cream', 'powder', 'cushion', 'serum', 'foundation', 'blush', 'mask', 'facial', 'booster', 'gluta', 'aha', 'cica', 'sakura']):
         return 'face'
     return 'lips'
 
 
-LIPS_PRODUCTS = [
-    {
-        'barcode': 'BB-LIPS-001',
-        'name': 'Lip & Cheek Matte Tint',
-        'category': 'lips',
-        'variant': '#01 Peach Me, #03 Deep Sea Coral, #05 Just Peach, #13 Goji',
-        'price': Decimal('149.00'),
-        'quantity': 40,
-    },
-    {
-        'barcode': 'BB-LIPS-002',
-        'name': 'Plump Rejulight',
-        'category': 'lips',
-        'variant': '#01 Rosy Glow, #02 Coral Plump, #03 Berry Shine',
-        'price': Decimal('199.00'),
-        'quantity': 35,
-    },
-    {
-        'barcode': 'BB-LIPS-003',
-        'name': 'Gelato Icy Tint',
-        'category': 'lips',
-        'variant': '#01 Strawberry Sorbet, #02 Peach Gelato, #03 Cherry Ice',
-        'price': Decimal('159.00'),
-        'quantity': 30,
-    },
-    {
-        'barcode': 'BB-LIPS-004',
-        'name': 'Rejulight Jelly Lip Tint',
-        'category': 'lips',
-        'variant': '#01 Pink Jelly, #02 Apricot Jelly, #03 Ruby Jelly',
-        'price': Decimal('179.00'),
-        'quantity': 35,
-    },
-    {
-        'barcode': 'BB-LIPS-005',
-        'name': 'Morning C Color Lip Mask',
-        'category': 'lips',
-        'variant': '#01 Yuzu Orange, #02 Pink Grapefruit, #03 Sweet Berry',
-        'price': Decimal('149.00'),
-        'quantity': 25,
-    },
-    {
-        'barcode': 'BB-LIPS-006',
-        'name': 'Barrier Matte Lip Click',
-        'category': 'lips',
-        'variant': '#01 Nude Rose, #02 Brick Terracotta, #03 Velvet Mauve',
-        'price': Decimal('189.00'),
-        'quantity': 30,
-    },
-    {
-        'barcode': 'BB-LIPS-007',
-        'name': 'Sweet Cafe Shiny Tint',
-        'category': 'lips',
-        'variant': 'Brown Sugar, Milk Tea, Rose Tea, Peach Tea',
-        'price': Decimal('89.00'),
-        'quantity': 50,
-    },
-    {
-        'barcode': 'BB-LIPS-008',
-        'name': '8 Glasses Water Gloss',
-        'category': 'lips',
-        'variant': '#01 Crystal Dew, #02 Honey Water, #03 Rose Water',
-        'price': Decimal('159.00'),
-        'quantity': 40,
-    },
-]
-
-FACE_PRODUCTS = [
-    {
-        'barcode': 'BB-FACE-001',
-        'name': 'Aha & Gluta Whitening Facial Foam',
-        'category': 'face',
-        'variant': '120g Tube, 50g Travel',
-        'price': Decimal('149.00'),
-        'quantity': 35,
-    },
-    {
-        'barcode': 'BB-FACE-002',
-        'name': 'Exowhite Cushion Blush',
-        'category': 'face',
-        'variant': '#01 Coral Peach, #02 Rosy Pink, #03 Berry Flush',
-        'price': Decimal('199.00'),
-        'quantity': 30,
-    },
-    {
-        'barcode': 'BB-FACE-003',
-        'name': 'Cica Oil Control Filter Powder',
-        'category': 'face',
-        'variant': '#01 Natural Green, #02 Translucent Matte',
-        'price': Decimal('169.00'),
-        'quantity': 40,
-    },
-    {
-        'barcode': 'BB-FACE-004',
-        'name': 'Sakura Glow Tone Up Fairy Powder',
-        'category': 'face',
-        'variant': 'Sakura Pink, Pearl Shimmer',
-        'price': Decimal('159.00'),
-        'quantity': 35,
-    },
-    {
-        'barcode': 'BB-FACE-005',
-        'name': 'Booster Mask',
-        'category': 'face',
-        'variant': 'Brightening, Hydrating, Pore Care, Acne Clear',
-        'price': Decimal('59.00'),
-        'quantity': 60,
-    },
-    {
-        'barcode': 'BB-FACE-006',
-        'name': 'Watermelon & Tomato Matte Bb Cream (Tube)',
-        'category': 'face',
-        'variant': '#21 Light Beige, #23 Natural Beige',
-        'price': Decimal('189.00'),
-        'quantity': 30,
-    },
-    {
-        'barcode': 'BB-FACE-007',
-        'name': 'Watermelon & Tomato Matte Bb Cream (Sachet)',
-        'category': 'face',
-        'variant': '#21 Light Beige, #23 Natural Beige',
-        'price': Decimal('49.00'),
-        'quantity': 80,
-    },
-    {
-        'barcode': 'BB-FACE-008',
-        'name': 'High C Serum Foundation Spf50+ Pa++',
-        'category': 'face',
-        'variant': '#21 Warm Ivory, #23 Natural Beige, #25 Honey Sand',
-        'price': Decimal('229.00'),
-        'quantity': 28,
-    },
-    {
-        'barcode': 'BB-FACE-009',
-        'name': 'Exowhite 8 Hya Booster',
-        'category': 'face',
-        'variant': '30ml Serum, 15ml Mini',
-        'price': Decimal('249.00'),
-        'quantity': 25,
-    },
-    {
-        'barcode': 'BB-FACE-010',
-        'name': 'Body Sleeping Mask',
-        'category': 'face',
-        'variant': 'Lemon Vit C, White Pear, Mixed Berry',
-        'price': Decimal('179.00'),
-        'quantity': 30,
-    },
-]
-
-EYES_PRODUCTS = [
-    {
-        'barcode': 'BB-EYES-001',
-        'name': 'Trio Slim Lashbrow Cara & Eyeliner',
-        'category': 'eyes',
-        'variant': '#01 Jet Black, #02 Natural Brown',
-        'price': Decimal('199.00'),
-        'quantity': 35,
-    },
-    {
-        'barcode': 'BB-EYES-002',
-        'name': 'Corn Flower Eyeliner & Remover',
-        'category': 'eyes',
-        'variant': '#01 Deep Black, #02 Espresso Brown',
-        'price': Decimal('169.00'),
-        'quantity': 30,
-    },
-    {
-        'barcode': 'BB-EYES-003',
-        'name': 'Rosy Rose Eyeliner & Eyelighter',
-        'category': 'eyes',
-        'variant': '#01 Rose Gold, #02 Champagne Shimmer, #03 Peach Pearl',
-        'price': Decimal('179.00'),
-        'quantity': 30,
-    },
-    {
-        'barcode': 'BB-EYES-004',
-        'name': 'Ginger 3 In 1 Tiny Brow',
-        'category': 'eyes',
-        'variant': '#01 Caramel Brown, #02 Dark Brown, #03 Ash Brown',
-        'price': Decimal('159.00'),
-        'quantity': 40,
-    },
-    {
-        'barcode': 'BB-EYES-005',
-        'name': 'Eye Palette',
-        'category': 'eyes',
-        'variant': '#01 Sunset Coral, #02 Rose Quartz, #03 Warm Mocha',
-        'price': Decimal('229.00'),
-        'quantity': 25,
-    },
-]
-
-BATH_AND_BODY_PRODUCTS = [
-    {
-        'barcode': 'BB-BODY-001',
-        'name': 'Apple Honey Peeling Gel',
-        'category': 'bath_and_body',
-        'variant': '150ml Tube, 50ml Pouch',
-        'price': Decimal('159.00'),
-        'quantity': 30,
-    },
-    {
-        'barcode': 'BB-BODY-002',
-        'name': 'Yuzu Lemon Peeling Gel',
-        'category': 'bath_and_body',
-        'variant': '150ml Tube, 50ml Pouch',
-        'price': Decimal('159.00'),
-        'quantity': 30,
-    },
-    {
-        'barcode': 'BB-BODY-003',
-        'name': 'Moist Sun Cooling Body Lotion',
-        'category': 'bath_and_body',
-        'variant': '200ml Pump, 100ml Tube',
-        'price': Decimal('189.00'),
-        'quantity': 35,
-    },
-    {
-        'barcode': 'BB-BODY-004',
-        'name': 'White Sun Cooling Body Lotion',
-        'category': 'bath_and_body',
-        'variant': '200ml Pump, 100ml Tube',
-        'price': Decimal('189.00'),
-        'quantity': 35,
-    },
-    {
-        'barcode': 'BB-BODY-005',
-        'name': 'Vit C & Yuzu Body Scrub',
-        'category': 'bath_and_body',
-        'variant': '250g Jar, 100g Pouch',
-        'price': Decimal('179.00'),
-        'quantity': 28,
-    },
-    {
-        'barcode': 'BB-BODY-006',
-        'name': 'Milk And Lemon Body Bath Scrub',
-        'category': 'bath_and_body',
-        'variant': '250g Jar, 100g Pouch',
-        'price': Decimal('179.00'),
-        'quantity': 28,
-    },
-    {
-        'barcode': 'BB-BODY-007',
-        'name': 'Body Cleanser',
-        'category': 'bath_and_body',
-        'variant': 'Sweet Peony, Mixed Berry, Fresh Yuzu',
-        'price': Decimal('199.00'),
-        'quantity': 40,
-    },
-]
-
-FRAGRANCE_PRODUCTS = [
-    {
-        'barcode': 'BB-FRAG-001',
-        'name': 'Fresh Spray',
-        'category': 'fragrance',
-        'variant': '20ml Pocket Spray, 50ml Bottle',
-        'price': Decimal('129.00'),
-        'quantity': 35,
-    },
-    {
-        'barcode': 'BB-FRAG-002',
-        'name': 'Body Mist',
-        'category': 'fragrance',
-        'variant': 'Sweet Peony, Secret Love, Pure Vanilla, Floral Bloom',
-        'price': Decimal('179.00'),
-        'quantity': 30,
-    },
-]
-
-
-def _ensure_catalog_products():
-    # Disabled: do not automatically re-insert dummy data.
-    pass
-
-
 def _get_filtered_products(request, per_page=8):
-    category = request.GET.get('category', 'all').strip().lower()
+    selected_category = request.GET.get('category', 'all').strip().lower()
     search_query = request.GET.get('q', '').strip()
     page_number = request.GET.get('page', 1)
 
     qs = Product.objects.prefetch_related('variants').all()
-    if category and category != 'all':
-        qs = qs.filter(category=category)
+    if selected_category and selected_category != 'all':
+        qs = qs.filter(category=selected_category)
     if search_query:
         qs = qs.filter(
             Q(name__icontains=search_query) |
             Q(variant__icontains=search_query) |
+            Q(variants__name__icontains=search_query) |
+            Q(variants__seller_sku__icontains=search_query) |
             Q(barcode__icontains=search_query)
-        )
+        ).distinct()
 
     paginator = Paginator(qs, per_page)
     page_obj = paginator.get_page(page_number)
-    return page_obj, qs, category, search_query
+    return page_obj, qs, selected_category, search_query
 
 
+@login_required
 def pos_view(request):
     page_obj, _, selected_category, search_query = _get_filtered_products(request, per_page=9)
     return render(request, 'Pages/PosCatalog.html', {
@@ -340,6 +107,7 @@ def pos_view(request):
     })
 
 
+@login_required
 def analytics_dashboard_view(request):
     period = request.GET.get('period', '30d').strip().lower()
     now = timezone.now()
@@ -426,22 +194,9 @@ def analytics_dashboard_view(request):
         payment_revenue.append(float(pm_rev))
         payment_counts.append(pm_count)
 
-    # 4. Category Performance
-    categories = Category.objects.all()
-    category_labels = []
-    category_revenue = []
-    category_units = []
-    for cat in categories:
-        cat_sales = sales_qs.filter(product__category=cat.slug)
-        cat_rev = cat_sales.aggregate(total=Sum('total_amount'))['total'] or Decimal('0.00')
-        cat_qty = cat_sales.aggregate(total=Sum('quantity_sold'))['total'] or 0
-        category_labels.append(cat.name)
-        category_revenue.append(float(cat_rev))
-        category_units.append(cat_qty)
-
-    # 5. Top 5 Best-Selling Products Ranking
+    # 4. Top Best-Selling Products Ranking
     top_products_qs = (
-        sales_qs.values('product__id', 'product__name', 'product__category', 'product__price')
+        sales_qs.values('product__id', 'product__name', 'product__variant', 'product__price')
         .annotate(
             units_sold=Sum('quantity_sold'),
             revenue=Sum('total_amount'),
@@ -454,10 +209,10 @@ def analytics_dashboard_view(request):
         prod_obj = Product.objects.filter(id=item['product__id']).first()
         stock = prod_obj.total_stock if prod_obj else 0
         img = prod_obj.display_image if prod_obj else ''
-        cat_display = prod_obj.category_display if prod_obj else item['product__category']
+        variant_display = item['product__variant'] or 'Standard'
         top_products.append({
             'name': item['product__name'],
-            'category': cat_display,
+            'variant': variant_display,
             'units_sold': item['units_sold'],
             'revenue': float(item['revenue']),
             'price': float(item['product__price']),
@@ -465,8 +220,8 @@ def analytics_dashboard_view(request):
             'image': img,
         })
 
-    # 6. Inventory Health & Low Stock Risk
-    all_products = Product.objects.all()
+    # 5. Inventory Health & Low Stock Risk
+    all_products = Product.objects.prefetch_related('variants').all()
     out_of_stock_count = sum(1 for p in all_products if p.total_stock <= 0)
     low_stock_count = sum(1 for p in all_products if 0 < p.total_stock <= 5)
     healthy_stock_count = sum(1 for p in all_products if p.total_stock > 5)
@@ -486,16 +241,12 @@ def analytics_dashboard_view(request):
         'all_time_orders': all_time_orders,
         'today_revenue': today_revenue,
         'today_orders_count': today_orders_count,
-        # Chart serialized data
         'trend_labels_json': json.dumps(trend_labels),
         'trend_values_json': json.dumps(trend_values),
         'trend_chart_title': trend_chart_title,
         'payment_labels_json': json.dumps(payment_labels),
         'payment_revenue_json': json.dumps(payment_revenue),
         'payment_counts_json': json.dumps(payment_counts),
-        'category_labels_json': json.dumps(category_labels),
-        'category_revenue_json': json.dumps(category_revenue),
-        'category_units_json': json.dumps(category_units),
         'top_products': top_products,
         'out_of_stock_count': out_of_stock_count,
         'low_stock_count': low_stock_count,
@@ -505,6 +256,7 @@ def analytics_dashboard_view(request):
     })
 
 
+@login_required
 def inventory_view(request):
     error = None
 
@@ -513,11 +265,15 @@ def inventory_view(request):
         barcode = request.POST.get('barcode', '').strip()
         name = request.POST.get('name', '').strip()
         category = request.POST.get('category', 'lips').strip().lower()
+        valid_categories = dict(Product.CATEGORY_CHOICES)
+        if category not in valid_categories:
+            category = 'lips'
         price_raw = request.POST.get('price', '0').strip()
         uploaded_image = request.FILES.get('image')
 
         variant_names = request.POST.getlist('variant_name[]')
         variant_stocks = request.POST.getlist('variant_stock[]')
+        variant_skus = request.POST.getlist('variant_sku[]')
 
         if not barcode:
             barcode = f"BB-{uuid.uuid4().hex[:6].upper()}"
@@ -531,7 +287,7 @@ def inventory_view(request):
                 error = "Invalid price format."
 
         cleaned_variants = []
-        for v_name, v_stock in zip(variant_names, variant_stocks):
+        for idx, (v_name, v_stock) in enumerate(zip(variant_names, variant_stocks)):
             v_name_clean = v_name.strip()
             if not v_name_clean:
                 continue
@@ -539,17 +295,20 @@ def inventory_view(request):
                 s_val = max(0, int(v_stock or 0))
             except ValueError:
                 s_val = 0
-            cleaned_variants.append((v_name_clean, s_val))
+            sku_val = variant_skus[idx].strip() if idx < len(variant_skus) else ''
+            cleaned_variants.append((v_name_clean, s_val, sku_val))
 
         if not cleaned_variants:
-            cleaned_variants = [('Standard', 1)]
+            cleaned_variants = [('Standard', 1, '')]
 
-        total_qty = sum(s for _, s in cleaned_variants)
-        variant_summary_str = ', '.join(v for v, _ in cleaned_variants)
+        total_qty = sum(s for _, s, _ in cleaned_variants)
+        variant_summary_str = ', '.join(v for v, _, _ in cleaned_variants)[:255]
 
         if not error:
+            existing_sku_map = {}
             if product_id:
                 product = get_object_or_404(Product, pk=product_id)
+                existing_sku_map = {v.name.lower(): v.seller_sku for v in product.variants.all() if v.seller_sku}
                 product.barcode = barcode
                 product.name = name
                 product.category = category
@@ -571,15 +330,18 @@ def inventory_view(request):
                     barcode=barcode,
                     defaults=defaults,
                 )
+                existing_sku_map = {v.name.lower(): v.seller_sku for v in product.variants.all() if v.seller_sku}
                 if uploaded_image:
                     product.image = uploaded_image
                     product.save()
 
             product.variants.all().delete()
-            for v_name_clean, s_val in cleaned_variants:
+            for v_name_clean, s_val, sku_val in cleaned_variants:
+                final_sku = sku_val or existing_sku_map.get(v_name_clean.lower(), '')
                 ProductVariant.objects.create(
                     product=product,
                     name=v_name_clean,
+                    seller_sku=final_sku,
                     stock=s_val,
                 )
             messages.success(request, f'Product "{product.name}" saved successfully!')
@@ -608,6 +370,7 @@ def inventory_view(request):
     })
 
 
+@login_required
 def sales_view(request):
     search_query = request.GET.get('q', '').strip()
     date_filter = request.GET.get('date', 'all').strip().lower()
@@ -648,7 +411,6 @@ def sales_view(request):
             Q(items__variant_name__icontains=search_query)
         ).distinct()
 
-    # Metrics
     all_orders = SalesOrder.objects.all()
     total_revenue = all_orders.aggregate(total=Sum('total_amount'))['total'] or Decimal('0.00')
     total_orders_count = all_orders.count()
@@ -678,12 +440,12 @@ def sales_view(request):
     })
 
 
+@login_required
 def void_sales_order(request, order_id):
     if request.method == 'POST':
         order = get_object_or_404(SalesOrder, pk=order_id)
         order_num = order.order_number
         with transaction.atomic():
-            # Return sold items back to inventory stock
             for sale_item in order.items.select_related('product').all():
                 prod = sale_item.product
                 v_name = sale_item.variant_name
@@ -691,8 +453,7 @@ def void_sales_order(request, order_id):
                 if var_obj:
                     var_obj.stock += sale_item.quantity_sold
                     var_obj.save()
-                    prod.quantity = sum(v.stock for v in prod.variants.all())
-                    prod.save()
+                    prod.sync_variants()
                 else:
                     prod.quantity += sale_item.quantity_sold
                     prod.save()
@@ -702,6 +463,7 @@ def void_sales_order(request, order_id):
     return redirect('sales')
 
 
+@login_required
 def export_sales_csv(request):
     response = HttpResponse(content_type='text/csv; charset=utf-8')
     filename = f"sales_report_{timezone.now().strftime('%Y%m%d_%H%M%S')}.csv"
@@ -731,136 +493,216 @@ def export_sales_csv(request):
     return response
 
 
-def categories_view(request):
+@login_required
+def variants_view(request):
     search_query = request.GET.get('q', '').strip()
+    status_filter = request.GET.get('status', 'all').strip().lower()
+    page_number = request.GET.get('page', 1)
 
     if request.method == 'POST':
+        product_id = request.POST.get('product_id', '').strip()
         name = request.POST.get('name', '').strip()
-        icon = request.POST.get('icon', '✨').strip()
+        seller_sku = request.POST.get('seller_sku', '').strip()
         description = request.POST.get('description', '').strip()
-        custom_slug = request.POST.get('slug', '').strip()
+        stock_raw = request.POST.get('stock', '0').strip()
+
+        if not product_id:
+            messages.error(request, 'Please select a product for this variant.')
+            return redirect(request.META.get('HTTP_REFERER', 'variants'))
 
         if not name:
-            messages.error(request, 'Pakilagay ang pangalan ng kategorya (Category Name).')
-            return redirect('categories')
+            messages.error(request, 'Please enter a variant name.')
+            return redirect(request.META.get('HTTP_REFERER', 'variants'))
 
-        slug = slugify(custom_slug) if custom_slug else slugify(name)
-        if not slug:
-            slug = f"cat-{uuid.uuid4().hex[:6]}"
+        product = get_object_or_404(Product, pk=product_id)
 
-        if Category.objects.filter(Q(name__iexact=name) | Q(slug=slug)).exists():
-            messages.error(request, f'Ang kategoryang "{name}" o slug "{slug}" ay umiiral na sa database.')
-            return redirect('categories')
+        try:
+            stock_val = max(0, int(stock_raw or 0))
+        except ValueError:
+            messages.error(request, 'Invalid stock quantity.')
+            return redirect(request.META.get('HTTP_REFERER', 'variants'))
 
-        cat = Category.objects.create(
+        if ProductVariant.objects.filter(product=product, name__iexact=name).exists():
+            messages.error(request, f'Variant "{name}" already exists for "{product.name}".')
+            return redirect(request.META.get('HTTP_REFERER', 'variants'))
+
+        if not product.has_variants:
+            product.has_variants = True
+            product.save(update_fields=['has_variants'])
+
+        ProductVariant.objects.create(
+            product=product,
             name=name,
-            slug=slug,
-            icon=icon or '✨',
+            seller_sku=seller_sku,
             description=description,
+            stock=stock_val,
         )
-        messages.success(request, f'Tagumpay na nalikha ang kategoryang "{cat.name}" ({cat.icon})!')
-        return redirect('categories')
+        product.sync_variants()
+        messages.success(request, f'Variant "{name}" added to "{product.name}" (Stock: {stock_val} pcs).')
+        return redirect(request.META.get('HTTP_REFERER', 'variants'))
 
-    categories_qs = Category.objects.all().order_by('name')
+    products_qs = Product.objects.prefetch_related('variants').all().order_by('name')
+
+    if status_filter == 'enabled':
+        products_qs = products_qs.filter(has_variants=True)
+    elif status_filter == 'disabled':
+        products_qs = products_qs.filter(has_variants=False)
+    elif status_filter == 'low_stock':
+        low_ids = [p.id for p in products_qs if p.total_stock <= 5]
+        products_qs = products_qs.filter(id__in=low_ids)
+
     if search_query:
-        categories_qs = categories_qs.filter(
+        products_qs = products_qs.filter(
             Q(name__icontains=search_query) |
-            Q(slug__icontains=search_query) |
-            Q(description__icontains=search_query)
-        )
+            Q(barcode__icontains=search_query) |
+            Q(variant__icontains=search_query) |
+            Q(variants__name__icontains=search_query) |
+            Q(variants__seller_sku__icontains=search_query)
+        ).distinct()
 
-    category_data = []
-    total_stock_all = 0
+    all_products_for_stats = Product.objects.prefetch_related('variants').all()
+    total_products_count = all_products_for_stats.count()
+    variants_enabled_count = all_products_for_stats.filter(has_variants=True).count()
+    total_variants_count = ProductVariant.objects.count()
+    total_stock_all = sum(p.total_stock for p in all_products_for_stats)
 
-    for cat in categories_qs:
-        p_count = cat.product_count
-        stock_sum = cat.total_stock
-        total_stock_all += stock_sum
-        category_data.append({
-            'category': cat,
-            'product_count': p_count,
-            'total_stock': stock_sum,
-        })
+    paginator = Paginator(products_qs, 10)
+    page_obj = paginator.get_page(page_number)
 
-    total_categories_count = Category.objects.count()
-    total_products_count = Product.objects.count()
+    status_options = [
+        {'value': 'all', 'label': 'All Products', 'selected': status_filter == 'all'},
+        {'value': 'enabled', 'label': 'Variants Enabled', 'selected': status_filter == 'enabled'},
+        {'value': 'disabled', 'label': 'Variants Disabled', 'selected': status_filter == 'disabled'},
+        {'value': 'low_stock', 'label': 'Low / Out of Stock', 'selected': status_filter == 'low_stock'},
+    ]
 
-    top_category = None
-    if category_data:
-        top_category = max(category_data, key=lambda c: c['product_count'])
-
-    return render(request, 'Pages/Categories.html', {
-        'page_title': 'Category Management',
-        'current_page': 'categories',
-        'categories_list': category_data,
+    return render(request, 'Pages/Variants.html', {
+        'page_title': 'Product List & Variants',
+        'current_page': 'variants',
+        'products_list': page_obj,
+        'page_obj': page_obj,
         'search_query': search_query,
-        'total_categories_count': total_categories_count,
+        'status_filter': status_filter,
+        'status_options': status_options,
         'total_products_count': total_products_count,
+        'variants_enabled_count': variants_enabled_count,
+        'total_variants_count': total_variants_count,
         'total_stock_all': total_stock_all,
-        'top_category': top_category,
     })
 
 
-def edit_category(request, category_id):
+@login_required
+def toggle_product_variants(request, product_id):
     if request.method == 'POST':
-        category = get_object_or_404(Category, pk=category_id)
+        product = get_object_or_404(Product, pk=product_id)
+        product.has_variants = not product.has_variants
+        product.save(update_fields=['has_variants', 'updated_at'])
+        if product.has_variants and not product.variants.exists():
+            ProductVariant.objects.create(
+                product=product,
+                name='Standard',
+                seller_sku=product.barcode,
+                stock=product.quantity,
+            )
+        product.sync_variants()
+        state_text = 'enabled' if product.has_variants else 'disabled'
+        messages.success(request, f'Variants {state_text} for "{product.name}".')
+    return redirect(request.META.get('HTTP_REFERER', 'variants'))
+
+
+@login_required
+def add_variant_stock(request, variant_id):
+    if request.method == 'POST':
+        variant = get_object_or_404(ProductVariant, pk=variant_id)
+        add_qty_raw = request.POST.get('add_qty', '0').strip()
+        try:
+            add_qty = int(add_qty_raw or 0)
+        except ValueError:
+            add_qty = 0
+
+        if add_qty <= 0:
+            messages.error(request, 'Please enter a stock quantity greater than 0.')
+        else:
+            variant.stock += add_qty
+            variant.save()
+            variant.product.sync_variants()
+            messages.success(request, f'Added +{add_qty} pcs to "{variant.product.name} - {variant.name}" (New Stock: {variant.stock} pcs).')
+    return redirect(request.META.get('HTTP_REFERER', 'variants'))
+
+
+@login_required
+def add_product_stock(request, product_id):
+    if request.method == 'POST':
+        product = get_object_or_404(Product, pk=product_id)
+        add_qty_raw = request.POST.get('add_qty', '0').strip()
+        try:
+            add_qty = int(add_qty_raw or 0)
+        except ValueError:
+            add_qty = 0
+
+        if add_qty <= 0:
+            messages.error(request, 'Please enter a stock quantity greater than 0.')
+        else:
+            product.quantity += add_qty
+            product.save(update_fields=['quantity', 'updated_at'])
+            messages.success(request, f'Added +{add_qty} pcs to "{product.name}" (New Stock: {product.quantity} pcs).')
+    return redirect(request.META.get('HTTP_REFERER', 'variants'))
+
+
+@login_required
+def edit_variant(request, variant_id):
+    if request.method == 'POST':
+        variant = get_object_or_404(ProductVariant, pk=variant_id)
+        parent_product = variant.product
+
         name = request.POST.get('name', '').strip()
-        icon = request.POST.get('icon', '✨').strip()
+        seller_sku = request.POST.get('seller_sku', '').strip()
         description = request.POST.get('description', '').strip()
-        new_slug = request.POST.get('slug', '').strip()
+        stock_raw = request.POST.get('stock', '0').strip()
 
         if not name:
-            messages.error(request, 'Hindi maaaring walang laman ang Category Name.')
-            return redirect('categories')
+            messages.error(request, 'Variant name cannot be empty.')
+            return redirect(request.META.get('HTTP_REFERER', 'variants'))
 
-        target_slug = slugify(new_slug) if new_slug else slugify(name)
-        if not target_slug:
-            target_slug = category.slug
+        try:
+            stock_val = max(0, int(stock_raw or 0))
+        except ValueError:
+            messages.error(request, 'Invalid stock quantity.')
+            return redirect(request.META.get('HTTP_REFERER', 'variants'))
 
-        conflict = Category.objects.filter(~Q(pk=category.id), Q(name__iexact=name) | Q(slug=target_slug)).first()
+        conflict = ProductVariant.objects.filter(
+            ~Q(pk=variant.id),
+            product=parent_product,
+            name__iexact=name,
+        ).first()
         if conflict:
-            messages.error(request, f'Ang pangalan o slug ay ginagamit na ng ibang kategorya ("{conflict.name}").')
-            return redirect('categories')
+            messages.error(request, f'Variant "{name}" already exists for "{parent_product.name}".')
+            return redirect(request.META.get('HTTP_REFERER', 'variants'))
 
-        old_slug = category.slug
-        category.name = name
-        category.icon = icon or '✨'
-        category.description = description
-        category.slug = target_slug
-        category.save()
+        variant.name = name
+        variant.seller_sku = seller_sku
+        variant.description = description
+        variant.stock = stock_val
+        variant.save()
 
-        if old_slug != target_slug:
-            Product.objects.filter(category=old_slug).update(category=target_slug)
-
-        messages.success(request, f'Na-update ang kategoryang "{name}" ({category.icon})!')
-    return redirect('categories')
+        parent_product.sync_variants()
+        messages.success(request, f'Variant "{name}" updated successfully!')
+    return redirect(request.META.get('HTTP_REFERER', 'variants'))
 
 
-def delete_category(request, category_id):
+@login_required
+def delete_variant(request, variant_id):
     if request.method == 'POST':
-        category = get_object_or_404(Category, pk=category_id)
-        cat_name = category.name
-        cat_slug = category.slug
-
-        reassign_slug = request.POST.get('reassign_to', '').strip()
-        affected_count = Product.objects.filter(category=cat_slug).count()
-
-        with transaction.atomic():
-            if affected_count > 0:
-                if not reassign_slug:
-                    fallback_cat = Category.objects.exclude(pk=category.id).first()
-                    reassign_slug = fallback_cat.slug if fallback_cat else 'lips'
-                Product.objects.filter(category=cat_slug).update(category=reassign_slug)
-
-            category.delete()
-
-        if affected_count > 0:
-            messages.success(request, f'Nabura ang kategoryang "{cat_name}". Ang {affected_count} apektadong produkto ay inilipat sa "{reassign_slug}".')
-        else:
-            messages.success(request, f'Matagumpay na nabura ang kategoryang "{cat_name}".')
-    return redirect('categories')
+        variant = get_object_or_404(ProductVariant, pk=variant_id)
+        v_name = variant.name
+        parent_product = variant.product
+        variant.delete()
+        parent_product.sync_variants()
+        messages.success(request, f'Variant "{v_name}" deleted from "{parent_product.name}".')
+    return redirect(request.META.get('HTTP_REFERER', 'variants'))
 
 
+@login_required
 def checkout_api(request):
     if request.method != 'POST':
         return JsonResponse({'ok': False, 'error': 'Invalid request method.'}, status=405)
@@ -874,7 +716,6 @@ def checkout_api(request):
     if not items:
         return JsonResponse({'ok': False, 'error': 'Walang laman ang cart.'}, status=400)
 
-    # 1. Validation Phase: Check if any item has 0 stock or requested quantity exceeds available stock
     out_of_stock_errors = []
     validated_items = []
 
@@ -887,7 +728,9 @@ def checkout_api(request):
             out_of_stock_errors.append(f'Ang item na may ID #{product_id} ay wala na sa inventory.')
             continue
 
-        variant_obj = product.variants.filter(name=variant_name).first() if variant_name else product.variants.first()
+        variant_obj = None
+        if product.has_variants:
+            variant_obj = product.variants.filter(name=variant_name).first() if variant_name else product.variants.first()
         available_stock = variant_obj.stock if variant_obj else product.quantity
 
         var_label = f" ({variant_name})" if variant_name and variant_name != 'Standard' else ""
@@ -906,7 +749,6 @@ def checkout_api(request):
             'errors': out_of_stock_errors,
         }, status=400)
 
-    # 2. Execution Phase: Save sales and deduct inventory inside atomic transaction
     with transaction.atomic():
         today_str = timezone.now().strftime('%Y%m%d')
         count_today = SalesOrder.objects.filter(order_number__startswith=f"BB-{today_str}").count() + 1
@@ -945,8 +787,7 @@ def checkout_api(request):
             if variant_obj:
                 variant_obj.stock = max(0, variant_obj.stock - qty)
                 variant_obj.save()
-                product.quantity = sum(v.stock for v in product.variants.all())
-                product.save()
+                product.sync_variants()
             else:
                 product.quantity = max(0, product.quantity - qty)
                 product.save()
@@ -961,21 +802,38 @@ def checkout_api(request):
     })
 
 
+@login_required
 def update_variant_stock(request, variant_id):
     if request.method == 'POST':
         variant_obj = get_object_or_404(ProductVariant, pk=variant_id)
+        new_stock_raw = request.POST.get('new_stock')
+        if new_stock_raw is not None and str(new_stock_raw).strip() != '':
+            try:
+                new_val = max(0, int(new_stock_raw))
+                old_val = variant_obj.stock
+                variant_obj.stock = new_val
+                variant_obj.save()
+                variant_obj.product.sync_variants()
+                if new_val != old_val:
+                    messages.success(
+                        request,
+                        f'Updated stock for "{variant_obj.product.name} - {variant_obj.name}": {old_val} -> {new_val} pcs.'
+                    )
+            except ValueError:
+                messages.error(request, 'Invalid stock value.')
+            return redirect(request.META.get('HTTP_REFERER', 'variants'))
+
         change = request.POST.get('change')
         if change == 'inc':
             variant_obj.stock += 1
         elif change == 'dec' and variant_obj.stock > 0:
             variant_obj.stock -= 1
         variant_obj.save()
-        product = variant_obj.product
-        product.quantity = sum(v.stock for v in product.variants.all())
-        product.save()
-    return redirect(request.META.get('HTTP_REFERER', 'inventory'))
+        variant_obj.product.sync_variants()
+    return redirect(request.META.get('HTTP_REFERER', 'variants'))
 
 
+@login_required
 def update_stock(request, pk):
     if request.method == 'POST':
         product = get_object_or_404(Product, pk=pk)
@@ -988,6 +846,7 @@ def update_stock(request, pk):
     return redirect('inventory')
 
 
+@login_required
 @transaction.atomic
 def delete_product(request, pk):
     if request.method == 'POST':
@@ -1003,6 +862,7 @@ def delete_product(request, pk):
     return redirect('inventory')
 
 
+@login_required
 def import_inventory(request):
     if request.method != 'POST':
         return redirect('inventory')
@@ -1032,7 +892,6 @@ def import_inventory(request):
 
     df.columns = [str(c).strip() for c in df.columns]
 
-    # Find columns flexibly
     col_master_code = next((c for c in df.columns if 'master' in c.lower() and 'code' in c.lower()), None)
     if not col_master_code:
         col_master_code = next((c for c in df.columns if any(k in c.lower() for k in ['barcode', 'code', 'sku'])), None)
@@ -1040,6 +899,7 @@ def import_inventory(request):
     col_name = next((c for c in df.columns if c.lower() == 'name' or 'app name' in c.lower() or 'product' in c.lower()), None)
     col_stock = next((c for c in df.columns if c.lower() == 'total' or 'stock in hand' in c.lower() or 'stock' in c.lower() or 'qty' in c.lower()), None)
     col_cost = next((c for c in df.columns if 'cost' in c.lower() or 'price' in c.lower()), None)
+    col_seller_sku = next((c for c in df.columns if 'seller' in c.lower() and 'sku' in c.lower()), None)
 
     if not col_master_code or not col_name:
         messages.error(request, f'Could not find required columns ("Master Code" and "Name"). Found columns: {", ".join(df.columns)}')
@@ -1088,32 +948,40 @@ def import_inventory(request):
 
             if '___' in raw_name:
                 parts = raw_name.split('___', 1)
-                display_name = f"{parts[0].strip()} - {parts[1].strip()}"
+                head_name = re.sub(r'\s+', ' ', parts[0]).strip()
+                variant_name = parts[1].strip()
+            elif ' - ' in raw_name:
+                parts = raw_name.split(' - ', 1)
+                head_name = re.sub(r'\s+', ' ', parts[0]).strip()
                 variant_name = parts[1].strip()
             else:
-                display_name = raw_name
+                head_name = re.sub(r'\s+', ' ', raw_name).strip()
                 variant_name = 'Standard'
 
-            cat = detect_category(raw_name)
+            cat = detect_category(head_name)
 
-            product, created = Product.objects.get_or_create(
-                barcode=raw_code,
-                defaults={
-                    'name': display_name,
-                    'category': cat,
-                    'variant': variant_name,
-                    'quantity': stock_val,
-                    'price': price_val,
-                }
-            )
+            seller_sku_val = raw_code
+            if col_seller_sku and pd.notna(row.get(col_seller_sku)):
+                parsed_sku = str(row.get(col_seller_sku, '')).strip()
+                if parsed_sku and parsed_sku.lower() != 'nan':
+                    seller_sku_val = parsed_sku[:-2] if parsed_sku.endswith('.0') else parsed_sku
 
-            if created:
+            product = Product.objects.filter(name__iexact=head_name).first()
+            if not product:
+                product = Product.objects.filter(barcode=raw_code).first()
+
+            if not product:
+                product = Product.objects.create(
+                    barcode=raw_code,
+                    name=head_name,
+                    category=cat,
+                    variant=variant_name,
+                    quantity=stock_val,
+                    price=price_val,
+                )
                 created_count += 1
             else:
-                product.name = display_name
                 product.category = cat
-                product.variant = variant_name
-                product.quantity = stock_val
                 if price_val > 0 and product.price == 0:
                     product.price = price_val
                 product.save()
@@ -1122,15 +990,19 @@ def import_inventory(request):
             var_obj, _ = ProductVariant.objects.get_or_create(
                 product=product,
                 name=variant_name,
-                defaults={'stock': stock_val}
+                defaults={'stock': stock_val, 'seller_sku': seller_sku_val}
             )
             var_obj.stock = stock_val
+            if seller_sku_val:
+                var_obj.seller_sku = seller_sku_val
             var_obj.save()
+            product.sync_variants()
 
     messages.success(request, f'Successfully imported {created_count + updated_count} items ({created_count} added, {updated_count} updated). {skipped_count} skipped.')
     return redirect('inventory')
 
 
+@login_required
 def download_sample_template(request):
     response = HttpResponse(content_type='text/csv')
     response['Content-Disposition'] = 'attachment; filename="sample_inventory_template.csv"'
@@ -1152,20 +1024,29 @@ def download_sample_template(request):
     return response
 
 
+@login_required
 def barcode_lookup(request, barcode):
     code = barcode.strip()
-    product = Product.objects.filter(barcode__iexact=code).first()
-    if not product:
-        product = Product.objects.filter(Q(barcode__icontains=code) | Q(name__icontains=code)).first()
+    matched_variant_by_sku = ProductVariant.objects.select_related('product').filter(seller_sku__iexact=code).first()
+    if matched_variant_by_sku:
+        product = matched_variant_by_sku.product
+    else:
+        product = Product.objects.filter(barcode__iexact=code).first()
+        if not product:
+            product = Product.objects.filter(Q(barcode__icontains=code) | Q(name__icontains=code)).first()
 
     if product:
-        variants = [{'id': v.id, 'name': v.name, 'stock': v.stock} for v in product.variants.all()]
-        default_variant = product.variant or (variants[0]['name'] if variants else 'Standard')
-        if variants:
-            matched_var = next((v for v in variants if v['name'] == default_variant), variants[0])
-            variant_stock = matched_var['stock']
+        variants = [{'id': v.id, 'name': v.name, 'seller_sku': v.seller_sku, 'stock': v.stock} for v in product.variants.all()]
+        if matched_variant_by_sku:
+            default_variant = matched_variant_by_sku.name
+            variant_stock = matched_variant_by_sku.stock
         else:
-            variant_stock = product.quantity
+            default_variant = product.variant or (variants[0]['name'] if variants else 'Standard')
+            if product.has_variants and variants:
+                matched_var = next((v for v in variants if v['name'] == default_variant), variants[0])
+                variant_stock = matched_var['stock']
+            else:
+                variant_stock = product.quantity
 
         return JsonResponse({
             'found': True,
@@ -1179,9 +1060,10 @@ def barcode_lookup(request, barcode):
             'stock': variant_stock,
             'total_stock': product.total_stock,
         })
-    return JsonResponse({'found': False, 'error': f'Product with barcode / Master Code "{code}" not found.'})
+    return JsonResponse({'found': False, 'error': f'Product with barcode / Seller SKU "{code}" not found.'})
 
 
+@login_required
 def realtime_sales_api(request):
     total_sales_revenue = Sale.objects.aggregate(total=Sum('total_amount'))['total'] or Decimal('0.00')
     total_units_sold = Sale.objects.aggregate(total=Sum('quantity_sold'))['total'] or 0
@@ -1189,3 +1071,197 @@ def realtime_sales_api(request):
         'total_sales_revenue': f"{total_sales_revenue:.2f}",
         'total_units_sold': total_units_sold,
     })
+
+
+@login_required
+def stock_adjustment_view(request):
+    if request.method == 'POST':
+        product_id = request.POST.get('product_id', '').strip()
+        variant_id = request.POST.get('variant_id', '').strip()
+        adjustment_type = request.POST.get('adjustment_type', 'add').strip().lower()
+        reason = request.POST.get('reason', 'restock').strip().lower()
+        quantity_raw = request.POST.get('quantity', '').strip()
+        notes = request.POST.get('notes', '').strip()
+
+        valid_types = {k for k, _ in StockAdjustment.ADJUSTMENT_TYPE_CHOICES}
+        valid_reasons = {k for k, _ in StockAdjustment.REASON_CHOICES}
+        if adjustment_type not in valid_types:
+            adjustment_type = 'add'
+        if reason not in valid_reasons:
+            reason = 'other'
+
+        try:
+            qty_val = int(quantity_raw)
+        except (ValueError, TypeError):
+            qty_val = -1
+
+        if not product_id:
+            messages.error(request, 'Please select a product to adjust.')
+            return redirect('stock_adjustment')
+
+        if adjustment_type in ('add', 'deduct') and qty_val <= 0:
+            messages.error(request, 'Quantity must be a positive number greater than 0.')
+            return redirect('stock_adjustment')
+        if adjustment_type == 'set' and qty_val < 0:
+            messages.error(request, 'Exact stock count must be 0 or greater.')
+            return redirect('stock_adjustment')
+
+        product = get_object_or_404(Product, pk=product_id)
+
+        with transaction.atomic():
+            variant_obj = None
+            if product.has_variants and product.variants.exists():
+                if not variant_id:
+                    messages.error(request, 'Please select a product variant to adjust.')
+                    return redirect('stock_adjustment')
+                variant_obj = get_object_or_404(ProductVariant, pk=variant_id, product=product)
+                prev_stock = variant_obj.stock
+                v_name = variant_obj.name
+            else:
+                prev_stock = product.quantity
+                v_name = 'Standard'
+
+            if adjustment_type == 'add':
+                new_stock = prev_stock + qty_val
+                delta = qty_val
+            elif adjustment_type == 'deduct':
+                if qty_val > prev_stock:
+                    messages.error(
+                        request,
+                        f'Cannot deduct {qty_val} pcs from "{product.name} ({v_name})" — only {prev_stock} pcs in stock.'
+                    )
+                    return redirect('stock_adjustment')
+                new_stock = prev_stock - qty_val
+                delta = -qty_val
+            else:
+                new_stock = qty_val
+                delta = new_stock - prev_stock
+
+            if variant_obj is not None:
+                variant_obj.stock = new_stock
+                variant_obj.save()
+                product.sync_variants()
+            else:
+                product.quantity = new_stock
+                product.save(update_fields=['quantity', 'updated_at'])
+
+            StockAdjustment.objects.create(
+                product=product,
+                variant=variant_obj,
+                variant_name=v_name,
+                adjustment_type=adjustment_type,
+                reason=reason,
+                previous_stock=prev_stock,
+                quantity_change=delta,
+                new_stock=new_stock,
+                notes=notes,
+                adjusted_by=request.user.username if request.user.is_authenticated else 'system',
+            )
+
+        sign = '+' if delta > 0 else ''
+        messages.success(
+            request,
+            f'Stock adjusted for "{product.name}" ({v_name}): {prev_stock} -> {new_stock} ({sign}{delta} pcs).'
+        )
+        return redirect('stock_adjustment')
+
+    # GET: filters, KPIs, products data, history pagination
+    search_query = request.GET.get('q', '').strip()
+    type_filter = request.GET.get('type', 'all').strip().lower()
+    reason_filter = request.GET.get('reason', 'all').strip().lower()
+    page_number = request.GET.get('page', 1)
+
+    qs = StockAdjustment.objects.select_related('product', 'variant').all()
+    if type_filter and type_filter != 'all':
+        qs = qs.filter(adjustment_type=type_filter)
+    if reason_filter and reason_filter != 'all':
+        qs = qs.filter(reason=reason_filter)
+    if search_query:
+        qs = qs.filter(
+            Q(product__name__icontains=search_query) |
+            Q(product__barcode__icontains=search_query) |
+            Q(variant_name__icontains=search_query) |
+            Q(notes__icontains=search_query) |
+            Q(adjusted_by__icontains=search_query)
+        )
+
+    all_adj = StockAdjustment.objects.all()
+    today = timezone.now().date()
+    total_adjustments = all_adj.count()
+    today_adjustments = all_adj.filter(created_at__date=today).count()
+    total_added = all_adj.filter(quantity_change__gt=0).aggregate(total=Sum('quantity_change'))['total'] or 0
+    total_deducted_raw = all_adj.filter(quantity_change__lt=0).aggregate(total=Sum('quantity_change'))['total'] or 0
+    total_deducted = abs(total_deducted_raw)
+
+    paginator = Paginator(qs, 12)
+    page_obj = paginator.get_page(page_number)
+
+    products_qs = Product.objects.prefetch_related('variants').all()
+    products_payload = []
+    for p in products_qs:
+        v_list = [
+            {'id': v.id, 'name': v.name, 'seller_sku': v.seller_sku, 'stock': v.stock}
+            for v in p.variants.all()
+        ]
+        products_payload.append({
+            'id': p.id,
+            'name': p.name,
+            'barcode': p.barcode,
+            'category': p.category_display,
+            'has_variants': p.has_variants and len(v_list) > 0,
+            'quantity': p.quantity,
+            'variants': v_list,
+        })
+
+    reasons_payload = [
+        {'value': val, 'label': label, 'search': f'{label} {val}'.lower()}
+        for val, label in StockAdjustment.REASON_CHOICES
+    ]
+
+    return render(request, 'Pages/StockAdjustment.html', {
+        'page_title': 'Stock Adjustment',
+        'current_page': 'stock_adjustment',
+        'adjustments': page_obj,
+        'page_obj': page_obj,
+        'products': products_qs,
+        'products_json': json.dumps(products_payload),
+        'reasons_json': json.dumps(reasons_payload),
+        'reason_choices': StockAdjustment.REASON_CHOICES,
+        'type_choices': StockAdjustment.ADJUSTMENT_TYPE_CHOICES,
+        'search_query': search_query,
+        'type_filter': type_filter,
+        'reason_filter': reason_filter,
+        'total_adjustments': total_adjustments,
+        'today_adjustments': today_adjustments,
+        'total_added': total_added,
+        'total_deducted': total_deducted,
+    })
+
+
+@login_required
+def export_adjustments_csv(request):
+    response = HttpResponse(content_type='text/csv; charset=utf-8')
+    filename = f"stock_adjustments_{timezone.now().strftime('%Y%m%d_%H%M%S')}.csv"
+    response['Content-Disposition'] = f'attachment; filename="{filename}"'
+
+    writer = csv.writer(response)
+    writer.writerow([
+        'Date & Time', 'Product', 'Variant', 'Adjustment Type',
+        'Previous Stock', 'Change', 'New Stock', 'Reason', 'Adjusted By', 'Notes'
+    ])
+
+    for adj in StockAdjustment.objects.select_related('product').all():
+        sign = '+' if adj.quantity_change > 0 else ''
+        writer.writerow([
+            adj.created_at.strftime('%Y-%m-%d %H:%M:%S'),
+            adj.product.name,
+            adj.variant_name,
+            adj.get_adjustment_type_display(),
+            adj.previous_stock,
+            f"{sign}{adj.quantity_change}",
+            adj.new_stock,
+            adj.get_reason_display(),
+            adj.adjusted_by,
+            adj.notes,
+        ])
+    return response

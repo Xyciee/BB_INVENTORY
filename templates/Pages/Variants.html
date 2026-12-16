@@ -1,0 +1,1204 @@
+{% extends 'Layout/Main.html' %}
+
+{% block content %}
+<style>
+    .plist-container {
+        max-width: 1360px;
+        margin: 0 auto;
+        width: 100%;
+        display: flex;
+        flex-direction: column;
+        gap: 22px;
+    }
+
+    /* KPI Summary Cards */
+    .kpi-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+        gap: 16px;
+    }
+
+    .kpi-card {
+        background: #ffffff;
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 18px 22px;
+        box-shadow: var(--shadow-xs);
+        transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .kpi-card:hover {
+        transform: translateY(-2px);
+        box-shadow: var(--shadow-md);
+    }
+
+    .kpi-label {
+        font-size: 0.74rem;
+        font-weight: 700;
+        color: var(--text-muted);
+        letter-spacing: 0.6px;
+        text-transform: uppercase;
+        display: block;
+        margin-bottom: 8px;
+    }
+
+    .kpi-value {
+        font-size: 1.7rem;
+        font-weight: 800;
+        color: var(--text-main);
+        letter-spacing: -0.02em;
+        line-height: 1.1;
+        margin-bottom: 4px;
+    }
+
+    .kpi-unit {
+        font-size: 0.9rem;
+        font-weight: 600;
+        color: var(--text-muted);
+        margin-left: 2px;
+    }
+
+    .kpi-sub {
+        font-size: 0.78rem;
+        color: var(--text-light);
+        font-weight: 500;
+    }
+
+    /* Main Card */
+    .plist-main-card {
+        background: #ffffff;
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 24px;
+        box-shadow: var(--shadow-sm);
+    }
+
+    .plist-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 16px;
+        margin-bottom: 20px;
+        padding-bottom: 18px;
+        border-bottom: 1px solid var(--border);
+    }
+
+    .plist-title-group h1 {
+        font-size: 1.35rem;
+        font-weight: 800;
+        color: var(--text-main);
+        letter-spacing: -0.02em;
+        margin-bottom: 3px;
+    }
+
+    .plist-title-group p {
+        font-size: 0.86rem;
+        color: var(--text-muted);
+    }
+
+    .plist-header-actions {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+    }
+
+    .btn {
+        padding: 9px 16px;
+        border-radius: 9px;
+        font-size: 0.85rem;
+        font-weight: 700;
+        border: 1px solid transparent;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        transition: all 0.15s ease;
+        text-decoration: none;
+        white-space: nowrap;
+    }
+
+    .btn-primary {
+        background: #0f172a;
+        color: #ffffff;
+    }
+
+    .btn-primary:hover {
+        background: #1e293b;
+    }
+
+    .btn-blue {
+        background: #2563eb;
+        color: #ffffff;
+    }
+
+    .btn-blue:hover {
+        background: #1d4ed8;
+    }
+
+    .btn-emerald {
+        background: #059669;
+        color: #ffffff;
+    }
+
+    .btn-emerald:hover {
+        background: #047857;
+    }
+
+    .btn-outline {
+        background: #ffffff;
+        color: var(--text-secondary);
+        border-color: var(--border);
+    }
+
+    .btn-outline:hover {
+        background: #f8fafc;
+        border-color: #cbd5e1;
+        color: var(--text-main);
+    }
+
+    .btn-danger-soft {
+        background: #fef2f2;
+        color: #dc2626;
+        border: 1px solid #fecaca;
+    }
+
+    .btn-danger-soft:hover {
+        background: #fee2e2;
+    }
+
+    .btn-sm {
+        padding: 5px 11px;
+        font-size: 0.78rem;
+        border-radius: 7px;
+    }
+
+    .btn-xs {
+        padding: 3px 8px;
+        font-size: 0.78rem;
+        border-radius: 6px;
+    }
+
+    .btn-icon-white {
+        width: 32px;
+        height: 32px;
+        padding: 0;
+        border-radius: 8px;
+        background: #ffffff;
+        border: 1px solid var(--border);
+        color: #334155;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: all 0.15s ease;
+        vertical-align: middle;
+    }
+
+    .btn-icon-white:hover {
+        background: #f8fafc;
+        border-color: #cbd5e1;
+        color: #0f172a;
+        transform: translateY(-1px);
+    }
+
+    .btn-icon-white.btn-icon-delete {
+        color: #dc2626;
+    }
+
+    .btn-icon-white.btn-icon-delete:hover {
+        background: #ffffff;
+        border-color: #fca5a5;
+        color: #b91c1c;
+    }
+
+    .stock-input-inline {
+        width: 58px;
+        height: 28px;
+        padding: 2px 6px;
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        text-align: center;
+        font-weight: 800;
+        font-size: 0.84rem;
+        color: var(--text-main);
+        background: #ffffff;
+        outline: none;
+        -moz-appearance: textfield;
+    }
+
+    .stock-input-inline:focus {
+        border-color: #2563eb;
+    }
+
+    .stock-input-inline::-webkit-outer-spin-button,
+    .stock-input-inline::-webkit-inner-spin-button {
+        -webkit-appearance: none;
+        margin: 0;
+    }
+
+    .js-save-stock-btn:disabled {
+        background: #e2e8f0;
+        color: #94a3b8;
+        cursor: not-allowed;
+        opacity: 0.85;
+    }
+
+    /* Search & Filter Toolbar */
+    .search-bar-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 20px;
+        flex-wrap: wrap;
+    }
+
+    .search-bar-row .form-input {
+        flex: 1;
+        min-width: 240px;
+    }
+
+    .search-bar-row .form-select {
+        width: auto;
+        min-width: 190px;
+    }
+
+    .form-input,
+    .form-select,
+    .form-textarea {
+        padding: 9px 13px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        font-size: 0.86rem;
+        color: var(--text-main);
+        background: #ffffff;
+        outline: none;
+        width: 100%;
+        box-sizing: border-box;
+    }
+
+    .form-input:focus,
+    .form-select:focus,
+    .form-textarea:focus {
+        border-color: #2563eb;
+        box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+    }
+
+    /* Product List Stack */
+    .product-list-stack {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+    }
+
+    .product-row-card {
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        background: #ffffff;
+        overflow: hidden;
+        transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .product-row-card:hover {
+        border-color: #cbd5e1;
+        box-shadow: var(--shadow-sm);
+    }
+
+    .product-row-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        padding: 16px 20px;
+        background: #f8fafc;
+        border-bottom: 1px solid var(--border);
+        flex-wrap: wrap;
+    }
+
+    .product-identity {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        flex: 1;
+        min-width: 240px;
+    }
+
+    .product-thumb {
+        width: 50px;
+        height: 50px;
+        border-radius: 10px;
+        object-fit: cover;
+        border: 1px solid var(--border);
+        background: #ffffff;
+        flex-shrink: 0;
+    }
+
+    .product-initial {
+        width: 50px;
+        height: 50px;
+        border-radius: 10px;
+        background: #0f172a;
+        color: #ffffff;
+        font-weight: 800;
+        font-size: 1.1rem;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+    }
+
+    .product-name-title {
+        font-size: 1rem;
+        font-weight: 800;
+        color: var(--text-main);
+        margin-bottom: 4px;
+    }
+
+    .product-meta-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+        font-size: 0.78rem;
+        color: var(--text-muted);
+    }
+
+    .code-pill {
+        font-family: var(--font-mono);
+        font-size: 0.73rem;
+        font-weight: 700;
+        color: #334155;
+        background: #ffffff;
+        border: 1px solid #cbd5e1;
+        padding: 2px 8px;
+        border-radius: 5px;
+    }
+
+    .price-pill {
+        font-weight: 800;
+        color: #0f172a;
+    }
+
+    .product-header-controls {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+    }
+
+    /* Enable Variants Switch */
+    .toggle-wrap {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        background: #ffffff;
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        padding: 5px 12px 5px 10px;
+        font-size: 0.78rem;
+        font-weight: 700;
+        color: var(--text-main);
+    }
+
+    .toggle-switch-btn {
+        position: relative;
+        width: 36px;
+        height: 20px;
+        border-radius: 999px;
+        border: none;
+        background: #cbd5e1;
+        cursor: pointer;
+        transition: background-color 0.2s ease;
+        padding: 0;
+    }
+
+    .toggle-switch-btn.enabled {
+        background: #059669;
+    }
+
+    .toggle-switch-knob {
+        position: absolute;
+        top: 2px;
+        left: 2px;
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        background: #ffffff;
+        transition: transform 0.2s ease;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+    }
+
+    .toggle-switch-btn.enabled .toggle-switch-knob {
+        transform: translateX(16px);
+    }
+
+    /* Inside Product: Variants Table Section */
+    .product-variants-body {
+        padding: 16px 20px;
+        background: #ffffff;
+    }
+
+    .variants-table-wrap {
+        overflow-x: auto;
+        margin-bottom: 14px;
+    }
+
+    .variants-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.85rem;
+    }
+
+    .variants-table th {
+        text-align: left;
+        padding: 9px 12px;
+        font-size: 0.72rem;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.4px;
+        color: var(--text-muted);
+        background: #f8fafc;
+        border-bottom: 1px solid var(--border);
+    }
+
+    .variants-table td {
+        padding: 10px 12px;
+        border-bottom: 1px solid #f1f5f9;
+        vertical-align: middle;
+    }
+
+    .variants-table tr:last-child td {
+        border-bottom: none;
+    }
+
+    .sku-badge {
+        font-family: var(--font-mono);
+        font-size: 0.76rem;
+        font-weight: 700;
+        color: #1e40af;
+        background: #eff6ff;
+        border: 1px solid #bfdbfe;
+        padding: 3px 8px;
+        border-radius: 5px;
+        display: inline-block;
+    }
+
+    .sku-empty {
+        color: #94a3b8;
+        font-size: 0.78rem;
+        font-style: italic;
+    }
+
+    .stock-pill {
+        display: inline-block;
+        font-size: 0.74rem;
+        font-weight: 700;
+        padding: 3px 9px;
+        border-radius: 999px;
+    }
+
+    .stock-ok {
+        background: #ecfdf5;
+        color: #059669;
+    }
+
+    .stock-low {
+        background: #fffbeb;
+        color: #d97706;
+    }
+
+    .stock-out {
+        background: #fef2f2;
+        color: #dc2626;
+    }
+
+    .stock-controls {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+    }
+
+    .stock-num {
+        min-width: 28px;
+        text-align: center;
+        font-weight: 800;
+        color: var(--text-main);
+    }
+
+    /* Inline Quick Add Variant Bar inside Product */
+    .inline-add-variant-form {
+        display: grid;
+        grid-template-columns: 1.5fr 1.2fr 120px auto;
+        gap: 10px;
+        align-items: center;
+        background: #f8fafc;
+        border: 1px dashed #cbd5e1;
+        border-radius: 10px;
+        padding: 12px 14px;
+    }
+
+    @media (max-width: 768px) {
+        .inline-add-variant-form {
+            grid-template-columns: 1fr;
+        }
+    }
+
+    .inline-add-label {
+        font-size: 0.72rem;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.4px;
+        color: var(--text-muted);
+        margin-bottom: 6px;
+        display: block;
+    }
+
+    /* Disabled Variants Single-Stock Bar */
+    .single-stock-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+        flex-wrap: wrap;
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        padding: 12px 16px;
+        font-size: 0.85rem;
+        color: var(--text-muted);
+    }
+
+    .quick-add-stock-inline {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    /* Pagination */
+    .pagination-bar {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        margin-top: 22px;
+        flex-wrap: wrap;
+    }
+
+    .page-link {
+        padding: 7px 13px;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+        background: #ffffff;
+        color: var(--text-main);
+        text-decoration: none;
+        font-size: 0.82rem;
+        font-weight: 700;
+    }
+
+    .page-link:hover {
+        background: #f1f5f9;
+    }
+
+    .page-link.active {
+        background: #0f172a;
+        color: #ffffff;
+        border-color: #0f172a;
+    }
+
+    /* Modals */
+    .modal-overlay {
+        position: fixed;
+        inset: 0;
+        background: rgba(11, 17, 32, 0.55);
+        backdrop-filter: blur(6px);
+        z-index: 9999;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+    }
+
+    .modal-overlay.active {
+        display: flex;
+    }
+
+    .modal-dialog {
+        background: #ffffff;
+        border-radius: 16px;
+        max-width: 480px;
+        width: 100%;
+        padding: 26px 28px;
+        box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.35);
+    }
+
+    .modal-header {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        margin-bottom: 18px;
+        padding-bottom: 14px;
+        border-bottom: 1px solid var(--border);
+    }
+
+    .modal-header h2 {
+        font-size: 1.15rem;
+        font-weight: 800;
+        color: var(--text-main);
+        margin-bottom: 3px;
+    }
+
+    .modal-header p {
+        font-size: 0.83rem;
+        color: var(--text-muted);
+    }
+
+    .modal-close-btn {
+        background: none;
+        border: none;
+        font-size: 1.45rem;
+        cursor: pointer;
+        color: var(--text-light);
+        line-height: 1;
+    }
+
+    .form-group {
+        margin-bottom: 14px;
+    }
+
+    .form-group label {
+        display: block;
+        font-size: 0.76rem;
+        font-weight: 700;
+        color: var(--text-main);
+        margin-bottom: 5px;
+        text-transform: uppercase;
+        letter-spacing: 0.3px;
+    }
+
+    .two-cols {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+    }
+
+    .quick-qty-chips {
+        display: flex;
+        gap: 6px;
+        margin-top: 8px;
+        flex-wrap: wrap;
+    }
+
+    .qty-chip {
+        padding: 4px 10px;
+        border-radius: 6px;
+        border: 1px solid var(--border);
+        background: #f8fafc;
+        font-size: 0.78rem;
+        font-weight: 700;
+        color: var(--text-main);
+        cursor: pointer;
+    }
+
+    .qty-chip:hover {
+        background: #eff6ff;
+        border-color: #2563eb;
+        color: #1d4ed8;
+    }
+
+    .modal-footer {
+        display: flex;
+        justify-content: flex-end;
+        gap: 10px;
+        margin-top: 20px;
+        padding-top: 14px;
+        border-top: 1px solid var(--border);
+    }
+</style>
+
+<div class="plist-container">
+    <!-- KPI Summary Cards -->
+    <div class="kpi-grid">
+        <div class="kpi-card">
+            <span class="kpi-label">Total Products</span>
+            <div class="kpi-value">{{ total_products_count }}</div>
+        </div>
+
+        <div class="kpi-card">
+            <span class="kpi-label">Variants Enabled</span>
+            <div class="kpi-value" style="color: #059669;">{{ variants_enabled_count }}</div>
+        </div>
+
+        <div class="kpi-card">
+            <span class="kpi-label">Total Variants</span>
+            <div class="kpi-value">{{ total_variants_count }}</div>
+        </div>
+
+        <div class="kpi-card">
+            <span class="kpi-label">Total Available Stock</span>
+            <div class="kpi-value">{{ total_stock_all }}</div>
+        </div>
+    </div>
+
+    <!-- Main Product List Card -->
+    <div class="plist-main-card">
+        <div class="plist-header">
+            <div class="plist-title-group">
+                <h1>Product List &amp; Variants</h1>
+            </div>
+        </div>
+
+        <!-- Search & Filter Bar -->
+        <form method="GET" action="{% url 'variants' %}" class="search-bar-row">
+            <input type="search" name="q" class="form-input"
+                placeholder="Search by product name, Master Code, variant name, or Seller SKU..."
+                value="{{ search_query|default:'' }}">
+
+            <select name="status" class="form-select" onchange="this.form.submit()">
+                {% for opt in status_options %}
+                <option value="{{ opt.value }}" {% if opt.selected %}selected{% endif %}>{{ opt.label }}</option>
+                {% endfor %}
+            </select>
+
+            <button type="submit" class="btn btn-primary">Search</button>
+            {% if search_query or status_filter != 'all' %}
+            <a href="{% url 'variants' %}" class="btn btn-outline">Clear</a>
+            {% endif %}
+        </form>
+
+        <!-- Product List -->
+        <div class="product-list-stack">
+            {% for prod in products_list %}
+            <div class="product-row-card">
+                <!-- Product Header -->
+                <div class="product-row-header">
+                    <div class="product-identity">
+                        {% if prod.display_image %}
+                        <img src="{{ prod.display_image }}" alt="{{ prod.name }}" class="product-thumb">
+                        {% else %}
+                        <div class="product-initial">{{ prod.name|slice:":1"|upper }}</div>
+                        {% endif %}
+                        <div>
+                            <div class="product-name-title">{{ prod.name }}</div>
+                            <div class="product-meta-row">
+                                <span class="code-pill">{{ prod.barcode }}</span>
+                                <span class="price-pill">&#8369;{{ prod.selling_price|floatformat:2 }}</span>
+                                <span>&bull;</span>
+                                <span>Total Stock: <strong>{{ prod.total_stock }} pcs</strong></span>
+                                {% if prod.has_variants %}
+                                <span>&bull;</span>
+                                <span>{{ prod.variants.count }} variant(s)</span>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="product-header-controls">
+                        <!-- Enable / Disable Variants Toggle -->
+                        <form method="POST" action="{% url 'toggle_product_variants' prod.id %}"
+                            style="display:inline;">
+                            {% csrf_token %}
+                            <div class="toggle-wrap">
+                                <span>Enable Variants</span>
+                                <button type="submit"
+                                    class="toggle-switch-btn {% if prod.has_variants %}enabled{% endif %}"
+                                    title="{% if prod.has_variants %}Disable variants{% else %}Enable variants{% endif %}">
+                                    <span class="toggle-switch-knob"></span>
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Product Body: Variants Management or Single Stock -->
+                <div class="product-variants-body">
+                    {% if prod.has_variants %}
+                    <div class="variants-table-wrap">
+                        <table class="variants-table">
+                            <thead>
+                                <tr>
+                                    <th style="width: 28%;">Variant Name</th>
+                                    <th style="width: 22%;">Seller SKU</th>
+                                    <th style="width: 16%;">Status</th>
+                                    <th style="width: 18%;">Stock</th>
+                                    <th style="width: 16%; text-align: right;">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for v in prod.variants.all %}
+                                <tr>
+                                    <td>
+                                        <strong>{{ v.name }}</strong>
+                                        {% if v.description %}
+                                        <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 2px;">
+                                            {{ v.description }}
+                                        </div>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        {% if v.seller_sku %}
+                                        <span class="sku-badge">{{ v.seller_sku }}</span>
+                                        {% else %}
+                                        <span class="sku-empty">No Seller SKU</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        {% if v.stock == 0 %}
+                                        <span class="stock-pill stock-out">No Stock</span>
+                                        {% elif 5 >= v.stock %}
+                                        <span class="stock-pill stock-low">Low Stock</span>
+                                        {% else %}
+                                        <span class="stock-pill stock-ok">In Stock</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        <form method="POST" action="{% url 'update_variant_stock' v.id %}" class="stock-controls js-stock-form">
+                                            {% csrf_token %}
+                                            <button type="button" class="btn btn-outline btn-xs js-stock-dec" title="Decrease 1">&minus;</button>
+                                            <input type="number" name="new_stock" class="stock-input-inline js-stock-input"
+                                                value="{{ v.stock }}" data-original="{{ v.stock }}" min="0" required>
+                                            <button type="button" class="btn btn-outline btn-xs js-stock-inc" title="Increase 1">+</button>
+                                            <button type="submit" class="btn btn-emerald btn-xs js-save-stock-btn" disabled>
+                                                + Stock
+                                            </button>
+                                        </form>
+                                    </td>
+                                    <td style="text-align: right; white-space: nowrap;">
+                                        <div style="display: inline-flex; align-items: center; gap: 6px;">
+                                            <button type="button" class="btn-icon-white js-edit-var-btn" title="Edit Variant" aria-label="Edit Variant"
+                                                data-id="{{ v.id }}" data-product="{{ prod.name }}" data-name="{{ v.name }}"
+                                                data-seller-sku="{{ v.seller_sku }}" data-stock="{{ v.stock }}"
+                                                data-desc="{{ v.description }}">
+                                                <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24"
+                                                    fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                                                    stroke-linejoin="round">
+                                                    <path d="M12 20h9"></path>
+                                                    <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+                                                </svg>
+                                            </button>
+                                            <button type="button" class="btn-icon-white btn-icon-delete js-delete-var-btn" title="Delete Variant" aria-label="Delete Variant"
+                                                data-id="{{ v.id }}" data-name="{{ v.name }}"
+                                                data-product="{{ prod.name }}">
+                                                <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24"
+                                                    fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                                                    stroke-linejoin="round">
+                                                    <polyline points="3 6 5 6 21 6"></polyline>
+                                                    <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+                                                    <path d="M10 11v6"></path>
+                                                    <path d="M14 11v6"></path>
+                                                    <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path>
+                                                </svg>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                                {% empty %}
+                                <tr>
+                                    <td colspan="5"
+                                        style="text-align: center; color: var(--text-muted); padding: 14px;">
+                                        No variants added for this product yet. Use the form below to add one.
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- Inline Add Variant Form for this Product -->
+                    <span class="inline-add-label">Add New Variant</span>
+                    <form method="POST" action="{% url 'variants' %}" class="inline-add-variant-form">
+                        {% csrf_token %}
+                        <input type="hidden" name="product_id" value="{{ prod.id }}">
+                        <input type="text" name="name" class="form-input"
+                            placeholder="Variant Name (e.g. #01 Rose, 50ml)" required autocomplete="off">
+                        <input type="text" name="seller_sku" class="form-input"
+                            placeholder="Seller SKU (e.g. BB-LIPS-01)" autocomplete="off">
+                        <input type="number" name="stock" class="form-input" value="10" min="0" placeholder="Stock"
+                            required>
+                        <button type="submit" class="btn btn-blue btn-sm" style="padding: 9px 14px;">+ Add
+                            Variant</button>
+                    </form>
+                    {% else %}
+                    <!-- Variants Disabled View -->
+                    <div class="single-stock-bar">
+                        <div>
+                            <strong>Variants Disabled</strong> &mdash; Using single product stock:
+                            <strong>{{ prod.quantity }} pcs</strong>.
+                            Turn on <strong>Enable Variants</strong> above to manage multiple shades, sizes, and Seller
+                            SKUs.
+                        </div>
+                        <form method="POST" action="{% url 'add_product_stock' prod.id %}"
+                            class="quick-add-stock-inline">
+                            {% csrf_token %}
+                            <input type="number" name="add_qty" class="form-input" value="10" min="1"
+                                style="width: 90px; padding: 6px 10px;" required>
+                            <button type="submit" class="btn btn-emerald btn-sm">+ Add Stock</button>
+                        </form>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+            {% empty %}
+            <div style="text-align: center; color: var(--text-muted); padding: 48px 20px;">
+                <div style="font-size: 1.15rem; font-weight: 700; color: var(--text-main); margin-bottom: 6px;">No
+                    products found</div>
+                <p style="font-size: 0.88rem;">Add products in the <a href="{% url 'inventory' %}"
+                        style="color: #2563eb; font-weight: 700;">Inventory</a> page or try another search.</p>
+            </div>
+            {% endfor %}
+        </div>
+
+        <!-- Pagination -->
+        {% if page_obj.paginator.num_pages > 1 %}
+        <div class="pagination-bar">
+            {% if page_obj.has_previous %}
+            <a href="?q={{ search_query|default:'' }}&amp;status={{ status_filter|default:'all' }}&amp;page={{ page_obj.previous_page_number }}"
+                class="page-link">&laquo; Prev</a>
+            {% endif %}
+
+            {% for num in page_obj.paginator.page_range %}
+            <a href="?q={{ search_query|default:'' }}&amp;status={{ status_filter|default:'all' }}&amp;page={{ num }}"
+                class="page-link {% if page_obj.number == num %}active{% endif %}">
+                {{ num }}
+            </a>
+            {% endfor %}
+
+            {% if page_obj.has_next %}
+            <a href="?q={{ search_query|default:'' }}&amp;status={{ status_filter|default:'all' }}&amp;page={{ page_obj.next_page_number }}"
+                class="page-link">Next &raquo;</a>
+            {% endif %}
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- ================= ADD STOCK MODAL ================= -->
+<div class="modal-overlay" id="addStockModal">
+    <div class="modal-dialog" style="max-width: 420px;">
+        <div class="modal-header">
+            <div>
+                <h2>Add Variant Stock</h2>
+                <p id="addStockSubtitle">--</p>
+            </div>
+            <button type="button" class="modal-close-btn" onclick="closeAddStockModal()">&times;</button>
+        </div>
+
+        <form method="POST" id="addStockForm" action="">
+            {% csrf_token %}
+            <div class="form-group">
+                <label>Current Stock: <strong id="addStockCurrentVal">0</strong> pcs</label>
+                <label for="addStockQtyInput" style="margin-top: 10px;">Quantity to Add *</label>
+                <input type="number" id="addStockQtyInput" name="add_qty" class="form-input" value="10" min="1"
+                    required>
+                <div class="quick-qty-chips">
+                    <button type="button" class="qty-chip" onclick="setAddQty(5)">+5</button>
+                    <button type="button" class="qty-chip" onclick="setAddQty(10)">+10</button>
+                    <button type="button" class="qty-chip" onclick="setAddQty(25)">+25</button>
+                    <button type="button" class="qty-chip" onclick="setAddQty(50)">+50</button>
+                    <button type="button" class="qty-chip" onclick="setAddQty(100)">+100</button>
+                </div>
+            </div>
+
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline" onclick="closeAddStockModal()">Cancel</button>
+                <button type="submit" class="btn btn-emerald">Add Stock</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- ================= EDIT VARIANT MODAL ================= -->
+<div class="modal-overlay" id="editVariantModal">
+    <div class="modal-dialog">
+        <div class="modal-header">
+            <div>
+                <h2>Edit Product Variant</h2>
+                <p id="editVarSubtitle">Update variant name, Seller SKU, and stock quantity.</p>
+            </div>
+            <button type="button" class="modal-close-btn" onclick="closeEditModal()">&times;</button>
+        </div>
+
+        <form method="POST" id="editVariantForm" action="">
+            {% csrf_token %}
+
+            <div class="form-group">
+                <label for="editNameInput">Variant Name *</label>
+                <input type="text" id="editNameInput" name="name" class="form-input" required autocomplete="off">
+            </div>
+
+            <div class="two-cols">
+                <div class="form-group">
+                    <label for="editSellerSkuInput">Seller SKU</label>
+                    <input type="text" id="editSellerSkuInput" name="seller_sku" class="form-input"
+                        placeholder="e.g. BB-SKU-001">
+                </div>
+
+                <div class="form-group">
+                    <label for="editStockInput">Stock Quantity *</label>
+                    <input type="number" id="editStockInput" name="stock" class="form-input" min="0" required>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="editDescInput">Notes / Description (Optional)</label>
+                <textarea id="editDescInput" name="description" class="form-textarea" rows="2"></textarea>
+            </div>
+
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline" onclick="closeEditModal()">Cancel</button>
+                <button type="submit" class="btn btn-primary">Save Changes</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- ================= DELETE VARIANT MODAL ================= -->
+<div class="modal-overlay" id="deleteVariantModal">
+    <div class="modal-dialog" style="max-width: 430px;">
+        <div class="modal-header">
+            <div>
+                <h2 style="color: #dc2626;">Delete Variant</h2>
+                <p>Remove this variant from the product.</p>
+            </div>
+            <button type="button" class="modal-close-btn" onclick="closeDeleteModal()">&times;</button>
+        </div>
+
+        <form method="POST" id="deleteVariantForm" action="">
+            {% csrf_token %}
+            <div style="font-size: 0.9rem; color: var(--text-main); line-height: 1.5;">
+                Are you sure you want to delete variant <strong id="deleteVarName">--</strong> from <strong
+                    id="deleteVarProd">--</strong>?
+            </div>
+
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline" onclick="closeDeleteModal()">Cancel</button>
+                <button type="submit" class="btn btn-danger-soft"
+                    style="background: #dc2626; color: #ffffff; border: none;">Delete Variant</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    const addStockModal = document.getElementById('addStockModal');
+    const addStockForm = document.getElementById('addStockForm');
+    const addStockSubtitle = document.getElementById('addStockSubtitle');
+    const addStockCurrentVal = document.getElementById('addStockCurrentVal');
+    const addStockQtyInput = document.getElementById('addStockQtyInput');
+
+    const editModal = document.getElementById('editVariantModal');
+    const editVariantForm = document.getElementById('editVariantForm');
+    const editVarSubtitle = document.getElementById('editVarSubtitle');
+    const editNameInput = document.getElementById('editNameInput');
+    const editSellerSkuInput = document.getElementById('editSellerSkuInput');
+    const editStockInput = document.getElementById('editStockInput');
+    const editDescInput = document.getElementById('editDescInput');
+
+    const deleteModal = document.getElementById('deleteVariantModal');
+    const deleteVariantForm = document.getElementById('deleteVariantForm');
+    const deleteVarName = document.getElementById('deleteVarName');
+    const deleteVarProd = document.getElementById('deleteVarProd');
+
+    function setAddQty(val) {
+        if (addStockQtyInput) addStockQtyInput.value = val;
+    }
+
+    function closeAddStockModal() {
+        if (addStockModal) addStockModal.classList.remove('active');
+    }
+
+    function closeEditModal() {
+        if (editModal) editModal.classList.remove('active');
+    }
+
+    function closeDeleteModal() {
+        if (deleteModal) deleteModal.classList.remove('active');
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+        document.querySelectorAll('.js-stock-form').forEach(function (form) {
+            const input = form.querySelector('.js-stock-input');
+            const decBtn = form.querySelector('.js-stock-dec');
+            const incBtn = form.querySelector('.js-stock-inc');
+            const saveBtn = form.querySelector('.js-save-stock-btn');
+            if (!input || !saveBtn) return;
+
+            const originalStock = parseInt(input.getAttribute('data-original') || '0', 10);
+
+            function syncSaveState() {
+                const currentVal = parseInt(input.value, 10);
+                const isChanged = !isNaN(currentVal) && currentVal >= 0 && currentVal !== originalStock;
+                saveBtn.disabled = !isChanged;
+            }
+
+            if (decBtn) {
+                decBtn.addEventListener('click', function () {
+                    const currentVal = parseInt(input.value || '0', 10);
+                    input.value = Math.max(0, currentVal - 1);
+                    syncSaveState();
+                });
+            }
+
+            if (incBtn) {
+                incBtn.addEventListener('click', function () {
+                    const currentVal = parseInt(input.value || '0', 10);
+                    input.value = Math.max(0, currentVal + 1);
+                    syncSaveState();
+                });
+            }
+
+            input.addEventListener('input', syncSaveState);
+            syncSaveState();
+        });
+
+        document.querySelectorAll('.js-add-stock-btn').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                const id = btn.getAttribute('data-id');
+                const prod = btn.getAttribute('data-product');
+                const variant = btn.getAttribute('data-variant');
+                const currentStock = btn.getAttribute('data-current-stock');
+
+                addStockForm.action = '/variants/add-stock/' + id + '/';
+                addStockSubtitle.textContent = prod + ' — ' + variant;
+                addStockCurrentVal.textContent = currentStock;
+                addStockQtyInput.value = 10;
+                addStockModal.classList.add('active');
+                addStockQtyInput.focus();
+                addStockQtyInput.select();
+            });
+        });
+
+        document.querySelectorAll('.js-edit-var-btn').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                const id = btn.getAttribute('data-id');
+                editVariantForm.action = '/variants/edit/' + id + '/';
+                editVarSubtitle.textContent = 'Product: ' + (btn.getAttribute('data-product') || '');
+                editNameInput.value = btn.getAttribute('data-name') || '';
+                editSellerSkuInput.value = btn.getAttribute('data-seller-sku') || '';
+                editStockInput.value = btn.getAttribute('data-stock') || '0';
+                editDescInput.value = btn.getAttribute('data-desc') || '';
+                editModal.classList.add('active');
+            });
+        });
+
+        document.querySelectorAll('.js-delete-var-btn').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                const id = btn.getAttribute('data-id');
+                deleteVariantForm.action = '/variants/delete/' + id + '/';
+                deleteVarName.textContent = '"' + (btn.getAttribute('data-name') || '') + '"';
+                deleteVarProd.textContent = '"' + (btn.getAttribute('data-product') || '') + '"';
+                deleteModal.classList.add('active');
+            });
+        });
+
+        [addStockModal, editModal, deleteModal].forEach(function (m) {
+            if (m) {
+                m.addEventListener('click', function (e) {
+                    if (e.target === m) m.classList.remove('active');
+                });
+            }
+        });
+    });
+</script>
+{% endblock %}

@@ -1,26 +1,16 @@
-from .models import Category
-
-DEFAULT_CATEGORIES = [
-    ('lips', 'Lips', '💄', 'Lipsticks, tints, glosses, and balms'),
-    ('face', 'Face', '✨', 'Foundations, powders, blush, and concealers'),
-    ('eyes', 'Eyes', '👁️', 'Eyeliners, mascaras, and eyeshadows'),
-    ('bath_and_body', 'Bath and Body', '🧴', 'Body wash, scrubs, lotions, and soaps'),
-    ('fragrance', 'Fragrance', '🌸', 'Body mists, colognes, and perfumes'),
-]
+from .models import ProductVariant
 
 
-def categories_processor(request):
+def variants_processor(request):
     try:
-        if Category.objects.count() == 0:
-            for slug, name, icon, desc in DEFAULT_CATEGORIES:
-                Category.objects.get_or_create(
-                    slug=slug,
-                    defaults={'name': name, 'icon': icon, 'description': desc}
-                )
-        categories = Category.objects.all().order_by('name')
+        variant_names = list(
+            ProductVariant.objects.values_list('name', flat=True)
+            .distinct()
+            .order_by('name')
+        )
     except Exception:
-        categories = []
+        variant_names = []
 
     return {
-        'all_categories': categories,
+        'all_variant_names': variant_names,
     }

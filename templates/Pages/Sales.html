@@ -402,7 +402,28 @@
         gap: 8px;
     }
 
-    /* Receipt Modal */
+    .btn-view-order {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        background: #ffffff;
+        color: #2563eb;
+        border: 1px solid #bfdbfe;
+        padding: 6px 12px;
+        border-radius: 8px;
+        font-size: 0.8rem;
+        font-weight: 700;
+        cursor: pointer;
+        transition: all 0.15s ease;
+    }
+
+    .btn-view-order:hover {
+        background: #eff6ff;
+        border-color: #93c5fd;
+        color: #1d4ed8;
+    }
+
+    /* Receipt / Order Details Modal */
     .receipt-modal-overlay {
         position: fixed;
         inset: 0;
@@ -422,13 +443,30 @@
     .receipt-card {
         background: #ffffff;
         border-radius: 16px;
-        max-width: 440px;
+        max-width: 520px;
         width: 100%;
-        padding: 30px;
+        padding: 28px 30px;
         box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.35);
         max-height: 90vh;
         overflow-y: auto;
         position: relative;
+    }
+
+    .receipt-summary-meta {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        padding-top: 10px;
+        margin-bottom: 10px;
+        border-top: 1px solid #f1f5f9;
+        font-size: 0.84rem;
+        color: var(--text-secondary);
+    }
+
+    .receipt-summary-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
     }
 
     .receipt-header {
@@ -701,37 +739,29 @@
         <div class="kpi-card">
             <div class="kpi-header">
                 <span class="kpi-label">Total Sales Revenue</span>
-                <span class="kpi-icon kpi-icon-emerald">💰</span>
             </div>
             <div class="kpi-value">&#8369;{{ total_revenue|floatformat:2 }}</div>
-            <div class="kpi-sub">All-time recorded sales</div>
         </div>
 
         <div class="kpi-card">
             <div class="kpi-header">
                 <span class="kpi-label">Today's Revenue</span>
-                <span class="kpi-icon kpi-icon-blue">📅</span>
             </div>
             <div class="kpi-value">&#8369;{{ today_revenue|floatformat:2 }}</div>
-            <div class="kpi-sub">{{ today_orders_count }} orders checked out today</div>
         </div>
 
         <div class="kpi-card">
             <div class="kpi-header">
                 <span class="kpi-label">Customer Orders</span>
-                <span class="kpi-icon kpi-icon-purple">🧾</span>
             </div>
-            <div class="kpi-value">{{ total_orders_count }} <span class="kpi-unit">orders</span></div>
-            <div class="kpi-sub">Complete customer sales orders</div>
+            <div class="kpi-value">{{ total_orders_count }}</div>
         </div>
 
         <div class="kpi-card">
             <div class="kpi-header">
                 <span class="kpi-label">Total Units Sold</span>
-                <span class="kpi-icon kpi-icon-amber">🛍️</span>
             </div>
-            <div class="kpi-value">{{ total_items_sold }} <span class="kpi-unit">pcs</span></div>
-            <div class="kpi-sub">Total product units dispensed</div>
+            <div class="kpi-value">{{ total_items_sold }}</div>
         </div>
     </div>
 
@@ -741,20 +771,8 @@
         <div class="sales-header">
             <div class="sales-title-group">
                 <h1>
-                    <span>📈 Sales Records &amp; Order History</span>
+                    <span>Sales Records &amp; Order History</span>
                 </h1>
-                <p>Track every transaction, customer information, payment methods, and official receipts.</p>
-            </div>
-            <div class="sales-header-actions">
-                <a href="{% url 'analytics' %}" class="btn btn-primary">
-                    <span>🛒 Open POS / Catalog</span>
-                </a>
-                <a href="{% url 'export_sales_csv' %}" class="btn btn-blue">
-                    <span>📊 Export Sales CSV</span>
-                </a>
-                <a href="{% url 'inventory' %}" class="btn btn-outline">
-                    <span>📦 Inventory Database</span>
-                </a>
             </div>
         </div>
 
@@ -777,7 +795,7 @@
             <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
                 <!-- Date Filter -->
                 <select name="date" class="filter-select" onchange="this.form.submit()">
-                    <option value="all" {% if date_filter == 'all' %}selected{% endif %}>📅 All Dates</option>
+                    <option value="all" {% if date_filter == 'all' %}selected{% endif %}>All Dates</option>
                     <option value="today" {% if date_filter == 'today' %}selected{% endif %}>Today</option>
                     <option value="yesterday" {% if date_filter == 'yesterday' %}selected{% endif %}>Yesterday</option>
                     <option value="this_week" {% if date_filter == 'this_week' %}selected{% endif %}>This Week</option>
@@ -786,19 +804,19 @@
 
                 <!-- Payment Method Filter -->
                 <select name="payment" class="filter-select" onchange="this.form.submit()">
-                    <option value="all" {% if payment_filter == 'all' %}selected{% endif %}>💳 All Payment Methods</option>
-                    <option value="Cash" {% if payment_filter == 'Cash' %}selected{% endif %}>💵 Cash</option>
-                    <option value="GCash" {% if payment_filter == 'GCash' %}selected{% endif %}>📱 GCash</option>
-                    <option value="Maya" {% if payment_filter == 'Maya' %}selected{% endif %}>💳 Maya</option>
-                    <option value="Card" {% if payment_filter == 'Card' %}selected{% endif %}>💳 Card</option>
+                    <option value="all" {% if payment_filter == 'all' %}selected{% endif %}>All Payment Methods</option>
+                    <option value="Cash" {% if payment_filter == 'Cash' %}selected{% endif %}>Cash</option>
+                    <option value="GCash" {% if payment_filter == 'GCash' %}selected{% endif %}>GCash</option>
+                    <option value="Maya" {% if payment_filter == 'Maya' %}selected{% endif %}>Maya</option>
+                    <option value="Card" {% if payment_filter == 'Card' %}selected{% endif %}>Card</option>
                 </select>
 
                 <!-- Rows Per Page -->
                 <select name="per_page" class="filter-select" onchange="this.form.submit()" title="Orders per page">
-                    <option value="5" {% if per_page == 5 %}selected{% endif %}>📄 5 per page</option>
-                    <option value="10" {% if per_page == 10 %}selected{% endif %}>📄 10 per page</option>
-                    <option value="20" {% if per_page == 20 %}selected{% endif %}>📄 20 per page</option>
-                    <option value="50" {% if per_page == 50 %}selected{% endif %}>📄 50 per page</option>
+                    <option value="5" {% if per_page == 5 %}selected{% endif %}>5 per page</option>
+                    <option value="10" {% if per_page == 10 %}selected{% endif %}>10 per page</option>
+                    <option value="20" {% if per_page == 20 %}selected{% endif %}>20 per page</option>
+                    <option value="50" {% if per_page == 50 %}selected{% endif %}>50 per page</option>
                 </select>
             </div>
         </form>
@@ -810,12 +828,10 @@
                     <tr>
                         <th style="min-width: 140px;">Order #</th>
                         <th style="min-width: 150px;">Date &amp; Time</th>
-                        <th style="min-width: 160px;">Customer</th>
+                        <th style="min-width: 180px;">Customer</th>
                         <th style="min-width: 120px;">Payment</th>
-                        <th style="min-width: 290px;">Items Ordered</th>
-                        <th style="min-width: 90px;">Total Qty</th>
-                        <th style="min-width: 120px;">Total Amount</th>
-                        <th style="min-width: 140px;">Action</th>
+                        <th style="min-width: 130px;">Total Amount</th>
+                        <th style="min-width: 160px;">Action</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -830,53 +846,40 @@
                         </td>
                         <td>
                             <div class="customer-pill">
-                                <span>👤</span>
                                 <span>{{ order.customer_name }}</span>
                             </div>
                         </td>
                         <td>
                             {% if order.payment_method == 'Cash' %}
-                                <span class="pay-badge pay-cash">💵 Cash</span>
+                                <span class="pay-badge pay-cash">Cash</span>
                             {% elif order.payment_method == 'GCash' %}
-                                <span class="pay-badge pay-gcash">📱 GCash</span>
+                                <span class="pay-badge pay-gcash">GCash</span>
                             {% elif order.payment_method == 'Maya' %}
-                                <span class="pay-badge pay-maya">💳 Maya</span>
+                                <span class="pay-badge pay-maya">Maya</span>
                             {% else %}
-                                <span class="pay-badge pay-card">💳 {{ order.payment_method }}</span>
+                                <span class="pay-badge pay-card">{{ order.payment_method }}</span>
                             {% endif %}
-                        </td>
-                        <td>
-                            <div class="items-chips-list">
-                                {% for itm in order.items_list %}
-                                <div class="item-chip">
-                                    <span class="item-chip-name">
-                                        {{ itm.product.name }}
-                                        {% if itm.variant_name and itm.variant_name != 'Standard' %}
-                                            <span style="color: var(--text-muted); font-size: 0.75rem;">({{ itm.variant_name }})</span>
-                                        {% endif %}
-                                    </span>
-                                    <span class="item-chip-qty">{{ itm.quantity_sold }} pcs</span>
-                                    <span style="color: var(--text-muted); font-size: 0.75rem;">&#8369;{{ itm.total_amount }}</span>
-                                </div>
-                                {% endfor %}
-                            </div>
-                        </td>
-                        <td>
-                            <strong style="font-size: 0.92rem;">{{ order.total_items }} pcs</strong>
                         </td>
                         <td>
                             <span class="order-total-val">&#8369;{{ order.total_amount }}</span>
                         </td>
                         <td>
                             <div class="action-group">
-                                <button type="button" class="btn btn-outline btn-sm js-view-receipt-btn"
+                                <button type="button" class="btn-view-order js-view-receipt-btn"
                                     data-order-num="{{ order.order_number }}"
                                     data-customer="{{ order.customer_name }}"
                                     data-date="{{ order.created_at|date:'M d, Y h:i A' }}"
                                     data-payment="{{ order.payment_method }}"
+                                    data-total-qty="{{ order.total_items }}"
                                     data-total="{{ order.total_amount }}"
-                                    data-items="{{ order.items_json }}">
-                                    🧾 Receipt
+                                    data-amount-paid="{{ order.amount_paid|default_if_none:'' }}"
+                                    data-change="{{ order.change_amount }}"
+                                    data-items="{{ order.items_json }}"
+                                    title="View order details">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                                        <circle cx="12" cy="12" r="3"></circle>
+                                    </svg>
                                 </button>
                                 <button type="button" class="btn btn-danger-soft btn-sm js-open-void-btn"
                                     data-order-id="{{ order.id }}"
@@ -884,15 +887,18 @@
                                     data-customer="{{ order.customer_name }}"
                                     data-items="{{ order.total_items }}"
                                     data-total="{{ order.total_amount }}"
-                                    title="Void order and return stock">
-                                    ⛔ Void
+                                    title="Void order and return stock"> 
+                                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                        <circle cx="12" cy="12" r="10"></circle>
+                                        <line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line>
+                                    </svg>    
                                 </button>
                             </div>
                         </td>
                     </tr>
                     {% empty %}
                     <tr>
-                        <td colspan="8" style="text-align: center; color: var(--text-muted); padding: 48px 16px;">
+                        <td colspan="6" style="text-align: center; color: var(--text-muted); padding: 48px 16px;">
                             <div style="font-size: 1.1rem; font-weight: 700; margin-bottom: 6px; color: var(--text-main);">No sales records found</div>
                             <p style="font-size: 0.88rem;">Complete customer checkouts in the <strong>POS / Catalog</strong> to record sales history.</p>
                         </td>
@@ -935,12 +941,12 @@
     </div>
 </div>
 
-<!-- ================= RECEIPT VIEW MODAL ================= -->
+<!-- ================= ORDER DETAILS & RECEIPT VIEW MODAL ================= -->
 <div class="receipt-modal-overlay" id="receiptModal">
     <div class="receipt-card">
         <div class="receipt-header">
             <div class="receipt-store-name">BABY BRIGHT</div>
-            <div class="receipt-sub">Point of Sale • Official Sales Receipt</div>
+            <div class="receipt-sub">Order Details &bull; Official Sales Receipt</div>
         </div>
 
         <div class="receipt-info-grid">
@@ -968,18 +974,33 @@
             </tbody>
         </table>
 
+        <div class="receipt-summary-meta">
+            <div class="receipt-summary-row">
+                <span>Total Quantity</span>
+                <strong id="rTotalQty" style="color: var(--text-main);">0 pcs</strong>
+            </div>
+            <div class="receipt-summary-row" id="rAmountPaidRow" style="display: none;">
+                <span>Amount Paid</span>
+                <strong id="rAmountPaid" style="color: var(--text-main);">&#8369;0.00</strong>
+            </div>
+            <div class="receipt-summary-row" id="rChangeRow" style="display: none;">
+                <span>Change</span>
+                <strong id="rChange" style="color: #047857;">&#8369;0.00</strong>
+            </div>
+        </div>
+
         <div class="receipt-total-row">
-            <span>Total Amount Paid</span>
+            <span>Total Amount</span>
             <span id="rTotalAmount">&#8369;0.00</span>
         </div>
 
         <div style="text-align: center; font-size: 0.78rem; color: var(--text-muted); margin-bottom: 22px; line-height: 1.5;">
-            Thank you for your business!<br>Official POS transaction recorded in Baby Bright Sales Database.
+            Thank you for your business!
         </div>
 
         <div class="receipt-actions">
             <button type="button" class="btn btn-outline" onclick="closeReceiptModal()">Close</button>
-            <button type="button" class="btn btn-primary" onclick="window.print()">🖨️ Print Receipt</button>
+            <button type="button" class="btn btn-primary" onclick="window.print()">Print Receipt</button>
         </div>
     </div>
 </div>
@@ -987,7 +1008,6 @@
 <!-- ================= VOID ORDER CONFIRMATION MODAL ================= -->
 <div class="void-modal-overlay" id="voidOrderModal">
     <div class="void-modal-card">
-        <div class="void-modal-icon-badge">⚠️</div>
         <h3 class="void-modal-title">Void Order Confirmation</h3>
         <p class="void-modal-desc">
             Are you sure you want to void this transaction? This action will permanently cancel the order and return all purchased quantities back into the inventory stock.
@@ -1028,8 +1048,22 @@
     const rCustomer = document.getElementById('rCustomer');
     const rDate = document.getElementById('rDate');
     const rPayment = document.getElementById('rPayment');
+    const rTotalQty = document.getElementById('rTotalQty');
+    const rAmountPaidRow = document.getElementById('rAmountPaidRow');
+    const rAmountPaid = document.getElementById('rAmountPaid');
+    const rChangeRow = document.getElementById('rChangeRow');
+    const rChange = document.getElementById('rChange');
     const rTotalAmount = document.getElementById('rTotalAmount');
     const receiptItemsBody = document.getElementById('receiptItemsBody');
+
+    function escapeHtml(str) {
+        return String(str || '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
 
     // Void Modal Elements
     const voidOrderModal = document.getElementById('voidOrderModal');
@@ -1077,21 +1111,38 @@
         rCustomer.textContent = data.customer || 'Walk-in Customer';
         rDate.textContent = data.date || '';
         rPayment.textContent = data.payment || 'Cash';
+        rTotalQty.textContent = (data.totalQty || 0) + ' pcs';
         rTotalAmount.innerHTML = '&#8369;' + parseFloat(data.total || 0).toFixed(2);
+
+        if (data.amountPaid !== '' && data.amountPaid !== null && !isNaN(parseFloat(data.amountPaid))) {
+            rAmountPaidRow.style.display = 'flex';
+            rAmountPaid.innerHTML = '&#8369;' + parseFloat(data.amountPaid).toFixed(2);
+            rChangeRow.style.display = 'flex';
+            rChange.innerHTML = '&#8369;' + parseFloat(data.change || 0).toFixed(2);
+        } else {
+            rAmountPaidRow.style.display = 'none';
+            rChangeRow.style.display = 'none';
+        }
 
         receiptItemsBody.innerHTML = '';
         if (data.items && data.items.length) {
             data.items.forEach(function (itm) {
                 const tr = document.createElement('tr');
-                const vText = itm.variant && itm.variant !== 'Standard' ? '<br><small style="color:var(--text-muted);">(' + itm.variant + ')</small>' : '';
+                const vText = itm.variant && itm.variant !== 'Standard'
+                    ? '<br><small style="color:var(--text-muted);">(' + escapeHtml(itm.variant) + ')</small>'
+                    : '';
                 tr.innerHTML = (
-                    '<td style="text-align: left;"><strong>' + itm.name + '</strong>' + vText + '</td>' +
-                    '<td style="text-align: center;">' + itm.qty + '</td>' +
+                    '<td style="text-align: left;"><strong>' + escapeHtml(itm.name) + '</strong>' + vText + '</td>' +
+                    '<td style="text-align: center;">' + parseInt(itm.qty || 0, 10) + '</td>' +
                     '<td style="text-align: right;">&#8369;' + parseFloat(itm.price || 0).toFixed(2) + '</td>' +
                     '<td style="text-align: right;"><strong>&#8369;' + parseFloat(itm.total || 0).toFixed(2) + '</strong></td>'
                 );
                 receiptItemsBody.appendChild(tr);
             });
+        } else {
+            const tr = document.createElement('tr');
+            tr.innerHTML = '<td colspan="4" style="text-align: center; color: var(--text-muted); padding: 14px;">No itemized records found.</td>';
+            receiptItemsBody.appendChild(tr);
         }
 
         receiptModal.classList.add('active');
@@ -1120,7 +1171,10 @@
                 customer: btn.getAttribute('data-customer'),
                 date: btn.getAttribute('data-date'),
                 payment: btn.getAttribute('data-payment'),
+                totalQty: btn.getAttribute('data-total-qty'),
                 total: btn.getAttribute('data-total'),
+                amountPaid: btn.getAttribute('data-amount-paid'),
+                change: btn.getAttribute('data-change'),
                 items: items
             });
         });

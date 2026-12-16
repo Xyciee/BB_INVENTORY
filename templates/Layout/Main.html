@@ -9,7 +9,9 @@
     <!-- Google Fonts: Plus Jakarta Sans & JetBrains Mono -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link
+        href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
+        rel="stylesheet">
 
     <!-- Chart.js for Business Analytics -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
@@ -18,42 +20,42 @@
         :root {
             --font-main: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
             --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-            
+
             --primary: #090d16;
             --primary-hover: #131926;
             --primary-light: #1f293d;
-            
+
             --accent: #2563eb;
             --accent-hover: #1d4ed8;
             --accent-subtle: #eff6ff;
-            
+
             --rose: #e11d48;
             --rose-hover: #be123c;
             --rose-subtle: #fff1f2;
-            
+
             --emerald: #059669;
             --emerald-hover: #047857;
             --emerald-subtle: #ecfdf5;
-            
+
             --amber: #d97706;
             --amber-subtle: #fffbeb;
-            
+
             --bg-page: #f8fafc;
             --bg-card: #ffffff;
             --border: #e2e8f0;
             --border-hover: #cbd5e1;
-            
+
             --text-main: #090d16;
             --text-secondary: #334155;
             --text-muted: #64748b;
             --text-light: #94a3b8;
-            
+
             --shadow-xs: 0 1px 2px 0 rgba(15, 23, 42, 0.04);
             --shadow-sm: 0 1px 3px 0 rgba(15, 23, 42, 0.06), 0 1px 2px -1px rgba(15, 23, 42, 0.04);
             --shadow-md: 0 4px 8px -1px rgba(15, 23, 42, 0.06), 0 2px 4px -2px rgba(15, 23, 42, 0.04);
             --shadow-lg: 0 12px 20px -3px rgba(15, 23, 42, 0.08), 0 4px 8px -4px rgba(15, 23, 42, 0.03);
             --shadow-xl: 0 24px 36px -6px rgba(15, 23, 42, 0.12), 0 10px 14px -6px rgba(15, 23, 42, 0.04);
-            
+
             --radius-sm: 8px;
             --radius-md: 12px;
             --radius-lg: 16px;
@@ -83,13 +85,16 @@
             width: 7px;
             height: 7px;
         }
+
         ::-webkit-scrollbar-track {
             background: #f1f5f9;
         }
+
         ::-webkit-scrollbar-thumb {
             background: #cbd5e1;
             border-radius: 999px;
         }
+
         ::-webkit-scrollbar-thumb:hover {
             background: #94a3b8;
         }
@@ -200,6 +205,12 @@
             line-height: 1;
         }
 
+        .navbar-right-tools {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
         .navbar-clock-wrap {
             display: flex;
             align-items: center;
@@ -211,6 +222,113 @@
             padding: 6px 12px;
             border-radius: 8px;
             border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .navbar-logout-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: rgba(255, 255, 255, 0.06);
+            color: #cbd5e1;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 6px 12px;
+            border-radius: 8px;
+            font-family: var(--font-main);
+            font-size: 0.8rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.16s ease;
+        }
+
+        .navbar-logout-btn:hover {
+            background: rgba(225, 29, 72, 0.18);
+            border-color: rgba(225, 29, 72, 0.4);
+            color: #ffffff;
+        }
+
+        /* Logout Confirmation Modal */
+        .logout-modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(11, 17, 32, 0.55);
+            backdrop-filter: blur(5px);
+            z-index: 100001;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .logout-modal-overlay.active {
+            display: flex;
+        }
+
+        .logout-modal-card {
+            background: #ffffff;
+            border-radius: 14px;
+            max-width: 400px;
+            width: 100%;
+            padding: 26px 28px;
+            box-shadow: 0 24px 48px -12px rgba(15, 23, 42, 0.3);
+            border: 1px solid var(--border);
+        }
+
+        .logout-modal-title {
+            font-size: 1.15rem;
+            font-weight: 800;
+            color: var(--text-main);
+            margin-bottom: 8px;
+            letter-spacing: -0.01em;
+        }
+
+        .logout-modal-desc {
+            font-size: 0.88rem;
+            color: var(--text-muted);
+            line-height: 1.5;
+            margin-bottom: 22px;
+        }
+
+        .logout-modal-actions {
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 10px;
+        }
+
+        .logout-btn-cancel {
+            padding: 9px 16px;
+            border-radius: 9px;
+            border: 1px solid var(--border);
+            background: #ffffff;
+            color: var(--text-secondary);
+            font-family: var(--font-main);
+            font-size: 0.85rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+
+        .logout-btn-cancel:hover {
+            background: #f8fafc;
+            border-color: #cbd5e1;
+            color: var(--text-main);
+        }
+
+        .logout-btn-confirm {
+            padding: 9px 18px;
+            border-radius: 9px;
+            border: none;
+            background: #dc2626;
+            color: #ffffff;
+            font-family: var(--font-main);
+            font-size: 0.85rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: background 0.15s ease;
+        }
+
+        .logout-btn-confirm:hover {
+            background: #b91c1c;
         }
 
         /* Secondary Product Filter Navbar */
@@ -298,8 +416,15 @@
         }
 
         @keyframes slideDown {
-            from { transform: translateY(-8px); opacity: 0; }
-            to { transform: translateY(0); opacity: 1; }
+            from {
+                transform: translateY(-8px);
+                opacity: 0;
+            }
+
+            to {
+                transform: translateY(0);
+                opacity: 1;
+            }
         }
 
         .toast-success {
@@ -367,8 +492,15 @@
         }
 
         @keyframes pulseDot {
-            0%, 100% { opacity: 1; }
-            50% { opacity: 0.4; }
+
+            0%,
+            100% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0.4;
+            }
         }
 
         @media (max-width: 900px) {
@@ -378,6 +510,7 @@
         }
 
         @media (max-width: 768px) {
+
             .navbar-container,
             .filter-navbar-container {
                 padding: 0 16px;
@@ -407,7 +540,6 @@
                 {% for message in messages %}
                 <div class="toast-banner {% if message.tags == 'error' %}toast-error{% else %}toast-success{% endif %}">
                     <div style="display: flex; align-items: center; gap: 10px;">
-                        <span style="font-size: 1.1rem;">{% if message.tags == 'error' %}⚠️{% else %}✅{% endif %}</span>
                         <span>{{ message }}</span>
                     </div>
                     <button type="button" class="toast-close-btn" onclick="this.parentElement.remove()">&times;</button>
@@ -418,10 +550,28 @@
             {% block content %}{% endblock %}
         </main>
 
-        {% include 'Layout/Footer.html' %}
     </div>
 
-    <!-- Live Header Clock Script -->
+    {% if request.user.is_authenticated %}
+    <!-- Logout Confirmation Modal -->
+    <div class="logout-modal-overlay" id="logoutConfirmModal" role="dialog" aria-modal="true" aria-labelledby="logoutModalTitle">
+        <div class="logout-modal-card">
+            <h3 class="logout-modal-title" id="logoutModalTitle">Confirm Logout</h3>
+            <p class="logout-modal-desc">
+                Are you sure you want to sign out of your account (<strong>{{ request.user.username }}</strong>)?
+            </p>
+            <div class="logout-modal-actions">
+                <button type="button" class="logout-btn-cancel" onclick="closeLogoutModal()">Cancel</button>
+                <form method="POST" action="{% url 'logout' %}" style="margin: 0;">
+                    {% csrf_token %}
+                    <button type="submit" class="logout-btn-confirm">Yes, Logout</button>
+                </form>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Live Header Clock & Logout Modal Script -->
     <script>
         function updateLiveClock() {
             const el = document.getElementById('navbarLiveClock');
@@ -433,6 +583,29 @@
         }
         setInterval(updateLiveClock, 1000);
         updateLiveClock();
+
+        function openLogoutModal() {
+            const modal = document.getElementById('logoutConfirmModal');
+            if (modal) modal.classList.add('active');
+        }
+
+        function closeLogoutModal() {
+            const modal = document.getElementById('logoutConfirmModal');
+            if (modal) modal.classList.remove('active');
+        }
+
+        (function () {
+            const modal = document.getElementById('logoutConfirmModal');
+            if (!modal) return;
+            modal.addEventListener('click', function (e) {
+                if (e.target === modal) closeLogoutModal();
+            });
+            document.addEventListener('keydown', function (e) {
+                if (e.key === 'Escape' && modal.classList.contains('active')) {
+                    closeLogoutModal();
+                }
+            });
+        })();
     </script>
 </body>
 

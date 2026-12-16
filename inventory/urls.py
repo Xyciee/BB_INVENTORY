@@ -2,6 +2,8 @@ from django.urls import path
 from . import views
 
 urlpatterns = [
+    path('login/', views.login_view, name='login'),
+    path('logout/', views.logout_view, name='logout'),
     path('', views.pos_view, name='pos'),
     path('catalog/', views.pos_view, name='analytics'),
     path('analytics/', views.analytics_dashboard_view, name='analytics_dashboard'),
@@ -17,7 +19,12 @@ urlpatterns = [
     path('sales/', views.sales_view, name='sales'),
     path('sales/void/<int:order_id>/', views.void_sales_order, name='void_sales_order'),
     path('sales/export/', views.export_sales_csv, name='export_sales_csv'),
-    path('categories/', views.categories_view, name='categories'),
-    path('categories/edit/<int:category_id>/', views.edit_category, name='edit_category'),
-    path('categories/delete/<int:category_id>/', views.delete_category, name='delete_category'),
+    path('stock-adjustment/', views.stock_adjustment_view, name='stock_adjustment'),
+    path('stock-adjustment/export/', views.export_adjustments_csv, name='export_adjustments_csv'),
+    path('variants/', views.variants_view, name='variants'),
+    path('variants/toggle-product/<int:product_id>/', views.toggle_product_variants, name='toggle_product_variants'),
+    path('variants/add-stock/<int:variant_id>/', views.add_variant_stock, name='add_variant_stock'),
+    path('variants/add-product-stock/<int:product_id>/', views.add_product_stock, name='add_product_stock'),
+    path('variants/edit/<int:variant_id>/', views.edit_variant, name='edit_variant'),
+    path('variants/delete/<int:variant_id>/', views.delete_variant, name='delete_variant'),
 ]

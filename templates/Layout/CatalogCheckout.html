@@ -362,8 +362,15 @@
     }
 
     @keyframes alertSlide {
-        from { transform: translateY(-8px); opacity: 0; }
-        to { transform: translateY(0); opacity: 1; }
+        from {
+            transform: translateY(-8px);
+            opacity: 0;
+        }
+
+        to {
+            transform: translateY(0);
+            opacity: 1;
+        }
     }
 
     .cashier-alert-header {
@@ -632,8 +639,15 @@
     }
 
     @keyframes slideUp {
-        from { transform: translateY(20px); opacity: 0; }
-        to { transform: translateY(0); opacity: 1; }
+        from {
+            transform: translateY(20px);
+            opacity: 0;
+        }
+
+        to {
+            transform: translateY(0);
+            opacity: 1;
+        }
     }
 
     .toast-success {
@@ -662,8 +676,13 @@
     }
 
     @keyframes statusFadeIn {
-        from { opacity: 0; }
-        to { opacity: 1; }
+        from {
+            opacity: 0;
+        }
+
+        to {
+            opacity: 1;
+        }
     }
 
     .checkout-status-card {
@@ -682,8 +701,15 @@
     }
 
     @keyframes statusPop {
-        from { transform: scale(0.85); opacity: 0; }
-        to { transform: scale(1); opacity: 1; }
+        from {
+            transform: scale(0.85);
+            opacity: 0;
+        }
+
+        to {
+            transform: scale(1);
+            opacity: 1;
+        }
     }
 
     /* Loading Spinner */
@@ -698,7 +724,9 @@
     }
 
     @keyframes statusSpin {
-        to { transform: rotate(360deg); }
+        to {
+            transform: rotate(360deg);
+        }
     }
 
     /* Checkmark Icon Container */
@@ -732,62 +760,59 @@
         <div class="catalog-toolbar">
             <form method="GET" action="" class="search-form">
                 {% if selected_category and selected_category != 'all' %}
-                    <input type="hidden" name="category" value="{{ selected_category }}">
+                <input type="hidden" name="category" value="{{ selected_category }}">
                 {% endif %}
-                <input
-                    type="search"
-                    name="q"
-                    class="search-input"
-                    placeholder="Search products or variants..."
-                    value="{{ search_query|default:'' }}"
-                >
+                <input type="search" name="q" class="search-input" placeholder="Search products or variants..."
+                    value="{{ search_query|default:'' }}">
                 <button type="submit" class="search-btn">Search</button>
                 {% if search_query %}
-                    <a href="?category={{ selected_category|default:'all' }}" class="clear-search-link">Clear</a>
+                <a href="?category={{ selected_category|default:'all' }}" class="clear-search-link">Clear</a>
                 {% endif %}
             </form>
         </div>
 
         <div class="products-grid">
             {% for item in products %}
-            <div
-                class="product-card"
-                data-id="{{ item.id }}"
-                data-name="{{ item.name }}"
-                data-price="{{ item.selling_price }}"
-                data-image="{{ item.display_image }}"
-            >
+            <div class="product-card" data-id="{{ item.id }}" data-name="{{ item.name }}"
+                data-price="{{ item.selling_price }}" data-image="{{ item.display_image }}">
                 <div class="product-image-wrap" style="position: relative;">
-                    {% if item.total_stock <= 0 %}
-                        <span class="stock-badge-out">OUT OF STOCK</span>
-                    {% elif item.total_stock <= 5 %}
-                        <span class="stock-badge-low">Low Stock: {{ item.total_stock }}</span>
+                    {% if item.total_stock == 0 %}
+                    <span class="stock-badge-out">OUT OF STOCK</span>
+                    {% elif item.is_low_stock %}
+                    <span class="stock-badge-low">Low Stock: {{ item.total_stock }}</span>
                     {% endif %}
                     {% if item.display_image %}
-                        <img
-                            src="{{ item.display_image }}"
-                            alt="{{ item.name }}"
-                            class="product-image"
-                        >
+                    <img src="{{ item.display_image }}" alt="{{ item.name }}" class="product-image">
                     {% else %}
-                        <div class="no-image-box">No Image Uploaded</div>
+                    <div class="no-image-box">No Image Uploaded</div>
                     {% endif %}
                 </div>
                 <div class="product-body">
                     <div class="product-name">{{ item.name }}</div>
 
                     <div class="variant-select-wrap">
-                        <label class="variant-label">Choose Variant</label>
+                        <label class="variant-label">
+                            {% if item.has_variants %}Choose Variant{% else %}Stock{% endif %}
+                        </label>
                         <select class="variant-select js-variant-select">
+                            {% if item.has_variants %}
                             {% for v in item.variants.all %}
-                                <option value="{{ v.name }}" data-stock="{{ v.stock }}">
-                                    {{ v.name }} {% if v.stock <= 0 %}(OUT OF STOCK: 0){% else %}(Stock: {{ v.stock }}){% endif %}
-                                </option>
+                            <option value="{{ v.name }}" data-stock="{{ v.stock }}">
+                                {{ v.name }}
+                                {% if v.stock == 0 %}(OUT OF STOCK: 0){% else %}(Stock: {{ v.stock }}){% endif %}
+                            </option>
                             {% empty %}
-                                <option value="Standard" data-stock="{{ item.quantity }}">
-                                    Standard {% if item.quantity <= 0 %}(OUT OF STOCK: 0){% else %}(Stock: {{ item.quantity }}){% endif %}
-                                </option>
+                            <option value="Standard" data-stock="{{ item.quantity }}">
+                                Standard
+                                {% if item.quantity == 0 %}(OUT OF STOCK: 0){% else %}(Stock: {{ item.quantity }}){% endif %}
+                            </option>
                             {% endfor %}
+                            {% else %}
+                            <option value="Standard" data-stock="{{ item.quantity }}">
+                                Standard
+                                {% if item.quantity == 0 %}(OUT OF STOCK: 0){% else %}(Stock: {{ item.quantity }}){% endif %}
+                            </option>
+                            {% endif %}
                         </select>
                     </div>
 
@@ -809,20 +834,20 @@
         {% if page_obj.paginator.num_pages > 1 %}
         <div class="pagination-bar">
             {% if page_obj.has_previous %}
-                <a href="?category={{ selected_category|default:'all' }}&amp;q={{ search_query|default:'' }}&amp;page={{ page_obj.previous_page_number }}" class="page-link">&laquo; Prev</a>
+            <a href="?category={{ selected_category|default:'all' }}&amp;q={{ search_query|default:'' }}&amp;page={{ page_obj.previous_page_number }}"
+                class="page-link">&laquo; Prev</a>
             {% endif %}
 
             {% for num in page_obj.paginator.page_range %}
-                <a
-                    href="?category={{ selected_category|default:'all' }}&amp;q={{ search_query|default:'' }}&amp;page={{ num }}"
-                    class="page-link {% if page_obj.number == num %}active{% endif %}"
-                >
-                    {{ num }}
-                </a>
+            <a href="?category={{ selected_category|default:'all' }}&amp;q={{ search_query|default:'' }}&amp;page={{ num }}"
+                class="page-link {% if page_obj.number == num %}active{% endif %}">
+                {{ num }}
+            </a>
             {% endfor %}
 
             {% if page_obj.has_next %}
-                <a href="?category={{ selected_category|default:'all' }}&amp;q={{ search_query|default:'' }}&amp;page={{ page_obj.next_page_number }}" class="page-link">Next &raquo;</a>
+            <a href="?category={{ selected_category|default:'all' }}&amp;q={{ search_query|default:'' }}&amp;page={{ page_obj.next_page_number }}"
+                class="page-link">Next &raquo;</a>
             {% endif %}
         </div>
         {% endif %}
@@ -838,8 +863,9 @@
         <!-- High Visibility Cashier Out-of-Stock Alert Box -->
         <div id="cashierAlertBox" class="cashier-alert-box" style="display: none;">
             <div class="cashier-alert-header">
-                <span class="cashier-alert-title" id="cashierAlertTitle">⚠️ OUT OF STOCK ALERT</span>
-                <button type="button" class="cashier-alert-close" onclick="hideCashierStockAlert()" title="Close">&times;</button>
+                <span class="cashier-alert-title" id="cashierAlertTitle">OUT OF STOCK ALERT</span>
+                <button type="button" class="cashier-alert-close" onclick="hideCashierStockAlert()"
+                    title="Close">&times;</button>
             </div>
             <div class="cashier-alert-body" id="cashierAlertBody"></div>
         </div>
@@ -861,20 +887,29 @@
             <!-- Customer & Payment Fields for Sales Record -->
             <div style="margin-top: 14px; display: flex; flex-direction: column; gap: 10px;">
                 <div>
-                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
-                        <label style="font-size: 0.72rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px;">Customer Name</label>
-                        <span style="font-size: 0.72rem; color: #2563eb; cursor: pointer; font-weight: 600;" onclick="document.getElementById('posCustomerName').value='Walk-in Customer'">+ Walk-in</span>
+                    <div
+                        style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+                        <label
+                            style="font-size: 0.72rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px;">Customer
+                            Name</label>
+                        <span style="font-size: 0.72rem; color: #2563eb; cursor: pointer; font-weight: 600;"
+                            onclick="document.getElementById('posCustomerName').value='Walk-in Customer'">+
+                            Walk-in</span>
                     </div>
-                    <input type="text" id="posCustomerName" class="form-input" placeholder="Walk-in Customer" value="Walk-in Customer" style="padding: 9px 12px; font-size: 0.86rem; border-radius: 8px; border: 1px solid var(--border); width: 100%;">
+                    <input type="text" id="posCustomerName" class="form-input" placeholder="Walk-in Customer"
+                        value="Walk-in Customer"
+                        style="padding: 9px 12px; font-size: 0.86rem; border-radius: 8px; border: 1px solid var(--border); width: 100%;">
                 </div>
                 <div>
-                    <label style="font-size: 0.72rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px; display: block;">Payment Method</label>
+                    <label
+                        style="font-size: 0.72rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px; display: block;">Payment
+                        Method</label>
                     <input type="hidden" id="posPaymentMethod" value="Cash">
                     <div class="pos-payment-tiles" id="posPaymentTiles">
-                        <button type="button" class="pos-payment-tile active" data-method="Cash">💵 Cash</button>
-                        <button type="button" class="pos-payment-tile" data-method="GCash">📱 GCash</button>
-                        <button type="button" class="pos-payment-tile" data-method="Maya">💳 Maya</button>
-                        <button type="button" class="pos-payment-tile" data-method="Card">💳 Card</button>
+                        <button type="button" class="pos-payment-tile active" data-method="Cash">Cash</button>
+                        <button type="button" class="pos-payment-tile" data-method="GCash">GCash</button>
+                        <button type="button" class="pos-payment-tile" data-method="Maya">Maya</button>
+                        <button type="button" class="pos-payment-tile" data-method="Card">Card</button>
                     </div>
                 </div>
             </div>
@@ -898,7 +933,8 @@
         <div class="status-check-wrap" id="statusCheckWrap">
             <svg viewBox="0 0 52 52" style="width: 100%; height: 100%;">
                 <circle cx="26" cy="26" r="25" fill="#22c55e" />
-                <path fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" d="M14 27l8 8 16-17"/>
+                <path fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"
+                    d="M14 27l8 8 16-17" />
             </svg>
         </div>
 
@@ -908,493 +944,493 @@
 </div>
 
 <script>
-document.addEventListener('DOMContentLoaded', function () {
-    const STORAGE_KEY = 'bb_cosmetics_cart_v2';
-    const itemsContainer = document.getElementById('checkoutItemsContainer');
-    const itemCountEl = document.getElementById('summaryItemCount');
-    const totalAmountEl = document.getElementById('summaryTotalAmount');
-    const clearBtn = document.getElementById('clearCartBtn');
-    const submitBtn = document.getElementById('checkoutSubmitBtn');
-    const successMsg = document.getElementById('checkoutSuccessMsg');
+    document.addEventListener('DOMContentLoaded', function () {
+        const STORAGE_KEY = 'bb_cosmetics_cart_v2';
+        const itemsContainer = document.getElementById('checkoutItemsContainer');
+        const itemCountEl = document.getElementById('summaryItemCount');
+        const totalAmountEl = document.getElementById('summaryTotalAmount');
+        const clearBtn = document.getElementById('clearCartBtn');
+        const submitBtn = document.getElementById('checkoutSubmitBtn');
+        const successMsg = document.getElementById('checkoutSuccessMsg');
 
-    const cashierAlertBox = document.getElementById('cashierAlertBox');
-    const cashierAlertTitle = document.getElementById('cashierAlertTitle');
-    const cashierAlertBody = document.getElementById('cashierAlertBody');
+        const cashierAlertBox = document.getElementById('cashierAlertBox');
+        const cashierAlertTitle = document.getElementById('cashierAlertTitle');
+        const cashierAlertBody = document.getElementById('cashierAlertBody');
 
-    window.hideCashierStockAlert = function () {
-        if (cashierAlertBox) cashierAlertBox.style.display = 'none';
-    };
+        window.hideCashierStockAlert = function () {
+            if (cashierAlertBox) cashierAlertBox.style.display = 'none';
+        };
 
-    function showCashierStockAlert(title, htmlContent) {
-        if (!cashierAlertBox) return;
-        if (cashierAlertTitle) cashierAlertTitle.innerHTML = title;
-        if (cashierAlertBody) cashierAlertBody.innerHTML = htmlContent;
-        cashierAlertBox.style.display = 'block';
-        cashierAlertBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    }
+        function showCashierStockAlert(title, htmlContent) {
+            if (!cashierAlertBox) return;
+            if (cashierAlertTitle) cashierAlertTitle.innerHTML = title;
+            if (cashierAlertBody) cashierAlertBody.innerHTML = htmlContent;
+            cashierAlertBox.style.display = 'block';
+            cashierAlertBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
 
-    let cart = [];
-    try {
-        cart = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
-    } catch (e) {
-        cart = [];
-    }
-
-    function saveCart() {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(cart));
-        renderCart();
-    }
-
-    function escapeHtml(str) {
-        const div = document.createElement('div');
-        div.textContent = str || '';
-        return div.innerHTML;
-    }
-
-    // --- Audio Feedback for Cashier & Scanner ---
-    function playBeep(isSuccess) {
+        let cart = [];
         try {
-            const AudioContext = window.AudioContext || window.webkitAudioContext;
-            if (!AudioContext) return;
-            const audioCtx = new AudioContext();
-            const osc = audioCtx.createOscillator();
-            const gain = audioCtx.createGain();
-            osc.connect(gain);
-            gain.connect(audioCtx.destination);
-            if (isSuccess) {
-                osc.type = 'sine';
-                osc.frequency.setValueAtTime(880, audioCtx.currentTime); // High pitch POS beep
-                gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
-                osc.start();
-                osc.stop(audioCtx.currentTime + 0.12);
-            } else {
-                osc.type = 'sawtooth';
-                osc.frequency.setValueAtTime(200, audioCtx.currentTime); // Low warning buzz
-                gain.gain.setValueAtTime(0.35, audioCtx.currentTime);
-                osc.start();
-                osc.stop(audioCtx.currentTime + 0.28);
-            }
+            cart = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
         } catch (e) {
-            // Audio context policy
-        }
-    }
-
-    // --- Minimalist Loading & Checkmark Overlay Logic ---
-    const statusOverlay = document.getElementById('checkoutStatusOverlay');
-    const statusSpinner = document.getElementById('statusSpinner');
-    const statusCheckWrap = document.getElementById('statusCheckWrap');
-    const statusTitle = document.getElementById('statusTitle');
-    const statusSubtitle = document.getElementById('statusSubtitle');
-
-    function showCheckoutLoading() {
-        if (!statusOverlay) return;
-        statusSpinner.style.display = 'block';
-        statusCheckWrap.style.display = 'none';
-        statusTitle.textContent = 'Processing Checkout...';
-        statusTitle.style.color = '#0f172a';
-        statusSubtitle.textContent = 'Saving order & recording to sales...';
-        statusOverlay.style.display = 'flex';
-    }
-
-    function showCheckoutSuccess(amount, orderNumber) {
-        if (!statusOverlay) return;
-        statusSpinner.style.display = 'none';
-        statusCheckWrap.style.display = 'block';
-        statusTitle.textContent = 'Transaction Successful!';
-        statusTitle.style.color = '#16a34a';
-        const numText = orderNumber ? ' #' + orderNumber : '';
-        statusSubtitle.textContent = '\u2713 Naitala sa Sales' + numText + ' \u2022 \u20B1' + amount;
-        statusOverlay.style.display = 'flex';
-
-        setTimeout(function () {
-            window.location.reload();
-        }, 1300);
-    }
-
-    function hideCheckoutStatus() {
-        if (statusOverlay) statusOverlay.style.display = 'none';
-    }
-
-    // --- Scanner Toast Notification ---
-    const toastEl = document.getElementById('scannerToast');
-    let toastTimer = null;
-    function showScannerToast(msg, isSuccess) {
-        if (!toastEl) return;
-        toastEl.className = 'scanner-toast ' + (isSuccess ? 'toast-success' : 'toast-error');
-        toastEl.textContent = msg;
-        toastEl.style.display = 'block';
-        if (toastTimer) clearTimeout(toastTimer);
-        toastTimer = setTimeout(function () {
-            toastEl.style.display = 'none';
-        }, 3200);
-    }
-
-    function renderCart() {
-        if (!cart.length) {
-            itemsContainer.innerHTML = '<div class="checkout-empty">Choose a variant and click "+ Add" on a product card.</div>';
-            itemCountEl.textContent = '0';
-            totalAmountEl.innerHTML = '&#8369;0.00';
-            submitBtn.disabled = true;
-            return;
+            cart = [];
         }
 
-        let totalQty = 0;
-        let totalPrice = 0;
+        function saveCart() {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(cart));
+            renderCart();
+        }
 
-        itemsContainer.innerHTML = cart.map(function (item, idx) {
-            const lineTotal = item.price * item.qty;
-            totalQty += item.qty;
-            totalPrice += lineTotal;
-            const maxInfo = item.maxStock !== undefined ? '<span style="color:#64748b; font-size:0.7rem; margin-left:6px;">(Available: ' + item.maxStock + ')</span>' : '';
-            return (
-                '<div class="checkout-item">' +
+        function escapeHtml(str) {
+            const div = document.createElement('div');
+            div.textContent = str || '';
+            return div.innerHTML;
+        }
+
+        // --- Audio Feedback for Cashier & Scanner ---
+        function playBeep(isSuccess) {
+            try {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                if (!AudioContext) return;
+                const audioCtx = new AudioContext();
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                if (isSuccess) {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(880, audioCtx.currentTime); // High pitch POS beep
+                    gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
+                    osc.start();
+                    osc.stop(audioCtx.currentTime + 0.12);
+                } else {
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(200, audioCtx.currentTime); // Low warning buzz
+                    gain.gain.setValueAtTime(0.35, audioCtx.currentTime);
+                    osc.start();
+                    osc.stop(audioCtx.currentTime + 0.28);
+                }
+            } catch (e) {
+                // Audio context policy
+            }
+        }
+
+        // --- Minimalist Loading & Checkmark Overlay Logic ---
+        const statusOverlay = document.getElementById('checkoutStatusOverlay');
+        const statusSpinner = document.getElementById('statusSpinner');
+        const statusCheckWrap = document.getElementById('statusCheckWrap');
+        const statusTitle = document.getElementById('statusTitle');
+        const statusSubtitle = document.getElementById('statusSubtitle');
+
+        function showCheckoutLoading() {
+            if (!statusOverlay) return;
+            statusSpinner.style.display = 'block';
+            statusCheckWrap.style.display = 'none';
+            statusTitle.textContent = 'Processing Checkout...';
+            statusTitle.style.color = '#0f172a';
+            statusSubtitle.textContent = 'Saving order & recording to sales...';
+            statusOverlay.style.display = 'flex';
+        }
+
+        function showCheckoutSuccess(amount, orderNumber) {
+            if (!statusOverlay) return;
+            statusSpinner.style.display = 'none';
+            statusCheckWrap.style.display = 'block';
+            statusTitle.textContent = 'Transaction Successful!';
+            statusTitle.style.color = '#16a34a';
+            const numText = orderNumber ? ' #' + orderNumber : '';
+            statusSubtitle.textContent = '\u2713 Naitala sa Sales' + numText + ' \u2022 \u20B1' + amount;
+            statusOverlay.style.display = 'flex';
+
+            setTimeout(function () {
+                window.location.reload();
+            }, 1300);
+        }
+
+        function hideCheckoutStatus() {
+            if (statusOverlay) statusOverlay.style.display = 'none';
+        }
+
+        // --- Scanner Toast Notification ---
+        const toastEl = document.getElementById('scannerToast');
+        let toastTimer = null;
+        function showScannerToast(msg, isSuccess) {
+            if (!toastEl) return;
+            toastEl.className = 'scanner-toast ' + (isSuccess ? 'toast-success' : 'toast-error');
+            toastEl.textContent = msg;
+            toastEl.style.display = 'block';
+            if (toastTimer) clearTimeout(toastTimer);
+            toastTimer = setTimeout(function () {
+                toastEl.style.display = 'none';
+            }, 3200);
+        }
+
+        function renderCart() {
+            if (!cart.length) {
+                itemsContainer.innerHTML = '<div class="checkout-empty">Choose a variant and click "+ Add" on a product card.</div>';
+                itemCountEl.textContent = '0';
+                totalAmountEl.innerHTML = '&#8369;0.00';
+                submitBtn.disabled = true;
+                return;
+            }
+
+            let totalQty = 0;
+            let totalPrice = 0;
+
+            itemsContainer.innerHTML = cart.map(function (item, idx) {
+                const lineTotal = item.price * item.qty;
+                totalQty += item.qty;
+                totalPrice += lineTotal;
+                const maxInfo = item.maxStock !== undefined ? '<span style="color:#64748b; font-size:0.7rem; margin-left:6px;">(Available: ' + item.maxStock + ')</span>' : '';
+                return (
+                    '<div class="checkout-item">' +
                     '<div class="checkout-item-info">' +
-                        '<div class="checkout-item-name">' + escapeHtml(item.name) + '</div>' +
-                        '<div class="checkout-item-variant">Variant: ' + escapeHtml(item.variant || 'Standard') + maxInfo + '</div>' +
-                        '<div class="checkout-item-price">&#8369;' + item.price.toFixed(2) + ' &times; ' + item.qty + ' = <strong>&#8369;' + lineTotal.toFixed(2) + '</strong></div>' +
+                    '<div class="checkout-item-name">' + escapeHtml(item.name) + '</div>' +
+                    '<div class="checkout-item-variant">Variant: ' + escapeHtml(item.variant || 'Standard') + maxInfo + '</div>' +
+                    '<div class="checkout-item-price">&#8369;' + item.price.toFixed(2) + ' &times; ' + item.qty + ' = <strong>&#8369;' + lineTotal.toFixed(2) + '</strong></div>' +
                     '</div>' +
                     '<div class="checkout-qty-controls">' +
-                        '<button type="button" class="qty-btn" data-action="dec" data-idx="' + idx + '">&minus;</button>' +
-                        '<span class="qty-val">' + item.qty + '</span>' +
-                        '<button type="button" class="qty-btn" data-action="inc" data-idx="' + idx + '">+</button>' +
+                    '<button type="button" class="qty-btn" data-action="dec" data-idx="' + idx + '">&minus;</button>' +
+                    '<span class="qty-val">' + item.qty + '</span>' +
+                    '<button type="button" class="qty-btn" data-action="inc" data-idx="' + idx + '">+</button>' +
                     '</div>' +
-                '</div>'
-            );
-        }).join('');
-
-        itemCountEl.textContent = String(totalQty);
-        totalAmountEl.innerHTML = '&#8369;' + totalPrice.toFixed(2);
-        submitBtn.disabled = false;
-    }
-
-    // --- Dynamic Card Button & Out-of-Stock Styling ---
-    function updateCardBtnState(selectEl) {
-        const card = selectEl.closest('.product-card');
-        if (!card) return;
-        const addBtn = card.querySelector('.js-add-btn');
-        if (!addBtn) return;
-        const selectedOpt = selectEl.options[selectEl.selectedIndex];
-        const stock = selectedOpt ? parseInt(selectedOpt.getAttribute('data-stock') || '0', 10) : 0;
-        if (stock <= 0) {
-            addBtn.textContent = 'Out of Stock';
-            addBtn.classList.add('btn-out-of-stock');
-        } else {
-            addBtn.textContent = '+ Add';
-            addBtn.classList.remove('btn-out-of-stock');
-        }
-    }
-
-    document.querySelectorAll('.js-variant-select').forEach(function (selectEl) {
-        updateCardBtnState(selectEl);
-        selectEl.addEventListener('change', function () {
-            updateCardBtnState(selectEl);
-        });
-    });
-
-    // --- Add Button Handler (With 0 Stock Prevention) ---
-    document.querySelectorAll('.js-add-btn').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-            const card = btn.closest('.product-card');
-            if (!card) return;
-
-            const id = card.getAttribute('data-id');
-            const name = card.getAttribute('data-name');
-            const price = parseFloat(card.getAttribute('data-price') || '0');
-            const image = card.getAttribute('data-image');
-            const selectEl = card.querySelector('.js-variant-select');
-            const selectedOpt = selectEl ? selectEl.options[selectEl.selectedIndex] : null;
-            const stock = selectedOpt ? parseInt(selectedOpt.getAttribute('data-stock') || '0', 10) : 0;
-            const variant = selectEl ? selectEl.value : 'Standard';
-
-            // 1. Check if stock is 0
-            if (stock <= 0) {
-                playBeep(false);
-                showCashierStockAlert(
-                    '⚠️ OUT OF STOCK',
-                    'Hindi maaaring i-add o i-checkout ang <strong>' + escapeHtml(name) + '</strong> (' + escapeHtml(variant) + ') dahil <strong>0 na ang stocks</strong> sa inventory!'
+                    '</div>'
                 );
-                showScannerToast('⚠️ OUT OF STOCK: Walang stocks ang ' + name + ' (' + variant + ')!', false);
-                return;
+            }).join('');
+
+            itemCountEl.textContent = String(totalQty);
+            totalAmountEl.innerHTML = '&#8369;' + totalPrice.toFixed(2);
+            submitBtn.disabled = false;
+        }
+
+        // --- Dynamic Card Button & Out-of-Stock Styling ---
+        function updateCardBtnState(selectEl) {
+            const card = selectEl.closest('.product-card');
+            if (!card) return;
+            const addBtn = card.querySelector('.js-add-btn');
+            if (!addBtn) return;
+            const selectedOpt = selectEl.options[selectEl.selectedIndex];
+            const stock = selectedOpt ? parseInt(selectedOpt.getAttribute('data-stock') || '0', 10) : 0;
+            if (stock <= 0) {
+                addBtn.textContent = 'No Stock';
+                addBtn.classList.add('btn-out-of-stock');
+            } else {
+                addBtn.textContent = '+ Add';
+                addBtn.classList.remove('btn-out-of-stock');
             }
+        }
 
-            const cartKey = String(id) + '::' + String(variant);
-            const existing = cart.find(function (c) { return c.key === cartKey; });
+        document.querySelectorAll('.js-variant-select').forEach(function (selectEl) {
+            updateCardBtnState(selectEl);
+            selectEl.addEventListener('change', function () {
+                updateCardBtnState(selectEl);
+            });
+        });
 
-            // 2. Check if requested quantity exceeds stock
-            if (existing) {
-                if (existing.qty >= stock) {
+        // --- Add Button Handler (With 0 Stock Prevention) ---
+        document.querySelectorAll('.js-add-btn').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                const card = btn.closest('.product-card');
+                if (!card) return;
+
+                const id = card.getAttribute('data-id');
+                const name = card.getAttribute('data-name');
+                const price = parseFloat(card.getAttribute('data-price') || '0');
+                const image = card.getAttribute('data-image');
+                const selectEl = card.querySelector('.js-variant-select');
+                const selectedOpt = selectEl ? selectEl.options[selectEl.selectedIndex] : null;
+                const stock = selectedOpt ? parseInt(selectedOpt.getAttribute('data-stock') || '0', 10) : 0;
+                const variant = selectEl ? selectEl.value : 'Standard';
+
+                // 1. Check if stock is 0
+                if (stock <= 0) {
                     playBeep(false);
                     showCashierStockAlert(
-                        '⚠️ SAGAD NA ANG STOCKS',
-                        'Hanggang <strong>' + stock + ' pcs</strong> lang ang available na stock para sa <strong>' + escapeHtml(name) + '</strong> (' + escapeHtml(variant) + ').'
+                        'OUT OF STOCK',
+                        'Hindi maaaring i-add o i-checkout ang <strong>' + escapeHtml(name) + '</strong> (' + escapeHtml(variant) + ') dahil <strong>0 na ang stocks</strong> sa inventory!'
                     );
-                    showScannerToast('⚠️ Kulang ang stock: Hanggang ' + stock + ' pcs lang available!', false);
+                    showScannerToast('OUT OF STOCK: Walang stocks ang ' + name + ' (' + variant + ')!', false);
                     return;
                 }
-                existing.qty += 1;
-                existing.maxStock = stock;
-            } else {
-                cart.push({
-                    key: cartKey,
-                    id: id,
-                    name: name,
-                    variant: variant,
-                    price: price,
-                    image: image,
-                    qty: 1,
-                    maxStock: stock
-                });
-            }
 
-            hideCashierStockAlert();
-            successMsg.style.display = 'none';
-            playBeep(true);
-            saveCart();
-        });
-    });
+                const cartKey = String(id) + '::' + String(variant);
+                const existing = cart.find(function (c) { return c.key === cartKey; });
 
-    // --- Cart Quantity Controls (+ / -) ---
-    itemsContainer.addEventListener('click', function (e) {
-        const btn = e.target.closest('.qty-btn');
-        if (!btn) return;
-        const idx = parseInt(btn.getAttribute('data-idx'), 10);
-        const action = btn.getAttribute('data-action');
-        if (!cart[idx]) return;
-
-        if (action === 'inc') {
-            const item = cart[idx];
-            if (item.maxStock !== undefined && item.qty >= item.maxStock) {
-                playBeep(false);
-                showCashierStockAlert(
-                    '⚠️ SAGAD NA ANG STOCKS',
-                    'Hanggang <strong>' + item.maxStock + ' pcs</strong> lang ang available sa inventory para sa <strong>' + escapeHtml(item.name) + '</strong> (' + escapeHtml(item.variant || 'Standard') + ').'
-                );
-                showScannerToast('⚠️ Hanggang ' + item.maxStock + ' pcs lang ang available!', false);
-                return;
-            }
-            item.qty += 1;
-            hideCashierStockAlert();
-        } else if (action === 'dec') {
-            cart[idx].qty -= 1;
-            if (cart[idx].qty <= 0) {
-                cart.splice(idx, 1);
-            }
-            hideCashierStockAlert();
-        }
-        saveCart();
-    });
-
-    if (clearBtn) {
-        clearBtn.addEventListener('click', function () {
-            cart = [];
-            hideCashierStockAlert();
-            saveCart();
-        });
-    }
-
-    // --- Checkout Submission with Server Validation & Cashier Alerts ---
-    if (submitBtn) {
-        submitBtn.addEventListener('click', function () {
-            if (!cart.length) return;
-            submitBtn.disabled = true;
-
-            const custInput = document.getElementById('posCustomerName');
-            const payInput = document.getElementById('posPaymentMethod');
-            const customerName = (custInput ? custInput.value.trim() : '') || 'Walk-in Customer';
-            const paymentMethod = (payInput ? payInput.value : '') || 'Cash';
-
-            // 1. Show Minimalist Loading Spinner
-            showCheckoutLoading();
-
-            fetch('{% url "checkout_api" %}', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-CSRFToken': '{{ csrf_token }}'
-                },
-                body: JSON.stringify({
-                    items: cart,
-                    customer_name: customerName,
-                    payment_method: paymentMethod
-                })
-            })
-            .then(function (res) {
-                return res.json().then(function (data) {
-                    return { status: res.status, data: data };
-                });
-            })
-            .then(function (result) {
-                const data = result.data;
-                if (result.status === 200 && data.ok) {
-                    cart = [];
-                    saveCart();
-                    hideCashierStockAlert();
-
-                    if (custInput) custInput.value = '';
-
-                    // Play pleasant POS payment sound
-                    playBeep(true);
-
-                    // 2. Transition Spinner to Green Checkmark Icon & auto-reload
-                    showCheckoutSuccess(data.total_amount, data.order_number);
-                } else {
-                    hideCheckoutStatus();
-                    submitBtn.disabled = false;
-                    playBeep(false);
-                    const errorMsgHtml = data.errors && data.errors.length
-                        ? data.errors.map(function(e) { return '<li>' + escapeHtml(e) + '</li>'; }).join('')
-                        : escapeHtml(data.error || 'Hindi ma-checkout ang mga item dahil walang sapat na stock.');
-
-                    showCashierStockAlert(
-                        '⚠️ HINDI MA-CHECKOUT ANG ORDER: OUT OF STOCK',
-                        '<strong>Pansin sa Cashier:</strong> May mga produktong walang sapat na stock sa inventory:<ul style="margin: 8px 0 0 18px; padding: 0;">' + errorMsgHtml + '</ul>'
-                    );
-
-                    successMsg.className = 'checkout-msg checkout-msg-error';
-                    successMsg.innerHTML = '<strong>⚠️ HINDI MA-CHECKOUT (OUT OF STOCK):</strong><br>' + (data.errors ? data.errors.join('<br>') : escapeHtml(data.error || 'Error sa checkout'));
-                    successMsg.style.display = 'block';
-                }
-            })
-            .catch(function (err) {
-                hideCheckoutStatus();
-                submitBtn.disabled = false;
-                playBeep(false);
-                successMsg.className = 'checkout-msg checkout-msg-error';
-                successMsg.textContent = '⚠️ Network / Server error: ' + err.message;
-                successMsg.style.display = 'block';
-            });
-        });
-    }
-
-    // Payment Method Tiles Toggle
-    document.querySelectorAll('.pos-payment-tile').forEach(function (tile) {
-        tile.addEventListener('click', function () {
-            document.querySelectorAll('.pos-payment-tile').forEach(function (t) { t.classList.remove('active'); });
-            this.classList.add('active');
-            const hidden = document.getElementById('posPaymentMethod');
-            if (hidden) hidden.value = this.getAttribute('data-method');
-        });
-    });
-
-    renderCart();
-
-    // --- Scan and Auto-Add to Cart (With Stock Validation & Anti-Double-Scan Protection) ---
-    let lastScannedCode = '';
-    let lastScanTimestamp = 0;
-
-    function handleScanCode(rawCode) {
-        const code = (rawCode || '').trim();
-        if (!code) return;
-
-        // Anti-duplicate protection: prevent duplicate processing if triggered multiple times within 400ms
-        const now = Date.now();
-        if (code === lastScannedCode && (now - lastScanTimestamp) < 400) {
-            return;
-        }
-        lastScannedCode = code;
-        lastScanTimestamp = now;
-
-        fetch('/api/barcode/' + encodeURIComponent(code) + '/')
-            .then(function (res) { return res.json(); })
-            .then(function (data) {
-                if (data.found) {
-                    const variant = data.variant || 'Standard';
-                    const availableStock = parseInt(data.stock !== undefined ? data.stock : 0, 10);
-
-                    // 1. Check if scanned product is out of stock
-                    if (availableStock <= 0) {
+                // 2. Check if requested quantity exceeds stock
+                if (existing) {
+                    if (existing.qty >= stock) {
                         playBeep(false);
                         showCashierStockAlert(
-                            '⚠️ OUT OF STOCK (SCANNED ITEM)',
-                            'Ang na-scan na Master Code: <code>' + escapeHtml(code) + '</code><br><strong>' + escapeHtml(data.name) + '</strong> (' + escapeHtml(variant) + ') ay <strong>0 na ang stocks</strong> sa inventory at hindi maaaring i-checkout!'
+                            'SAGAD NA ANG STOCKS',
+                            'Hanggang <strong>' + stock + ' pcs</strong> lang ang available na stock para sa <strong>' + escapeHtml(name) + '</strong> (' + escapeHtml(variant) + ').'
                         );
-                        showScannerToast('⚠️ OUT OF STOCK: Walang stocks ang ' + data.name + ' (' + variant + ')!', false);
+                        showScannerToast('Kulang ang stock: Hanggang ' + stock + ' pcs lang available!', false);
                         return;
                     }
-
-                    const cartKey = String(data.id) + '::' + String(variant);
-                    const existing = cart.find(function (c) { return c.key === cartKey; });
-
-                    // 2. Check if adding exceeds available stock
-                    if (existing) {
-                        if (existing.qty >= availableStock) {
-                            playBeep(false);
-                            showCashierStockAlert(
-                                '⚠️ SAGAD NA ANG STOCKS',
-                                'Hanggang <strong>' + availableStock + ' pcs</strong> lang ang available na stock para sa <strong>' + escapeHtml(data.name) + '</strong> (' + escapeHtml(variant) + ').'
-                            );
-                            showScannerToast('⚠️ Kulang ang stock: Hanggang ' + availableStock + ' pcs lang available!', false);
-                            return;
-                        }
-                        existing.qty += 1;
-                        existing.maxStock = availableStock;
-                    } else {
-                        cart.push({
-                            key: cartKey,
-                            id: data.id,
-                            name: data.name,
-                            variant: variant,
-                            price: parseFloat(data.price || 0),
-                            image: data.display_image || '',
-                            qty: 1,
-                            maxStock: availableStock
-                        });
-                    }
-
-                    hideCashierStockAlert();
-                    saveCart();
-                    playBeep(true);
-                    showScannerToast('✓ Scanned: ' + data.name + ' (' + variant + ') added to cart!', true);
+                    existing.qty += 1;
+                    existing.maxStock = stock;
                 } else {
+                    cart.push({
+                        key: cartKey,
+                        id: id,
+                        name: name,
+                        variant: variant,
+                        price: price,
+                        image: image,
+                        qty: 1,
+                        maxStock: stock
+                    });
+                }
+
+                hideCashierStockAlert();
+                successMsg.style.display = 'none';
+                playBeep(true);
+                saveCart();
+            });
+        });
+
+        // --- Cart Quantity Controls (+ / -) ---
+        itemsContainer.addEventListener('click', function (e) {
+            const btn = e.target.closest('.qty-btn');
+            if (!btn) return;
+            const idx = parseInt(btn.getAttribute('data-idx'), 10);
+            const action = btn.getAttribute('data-action');
+            if (!cart[idx]) return;
+
+            if (action === 'inc') {
+                const item = cart[idx];
+                if (item.maxStock !== undefined && item.qty >= item.maxStock) {
                     playBeep(false);
                     showCashierStockAlert(
-                        '⚠️ BARCODE NOT FOUND',
-                        'Ang Master Code / Barcode na <code>' + escapeHtml(code) + '</code> ay hindi mahanap sa database ng inventory.'
+                        'SAGAD NA ANG STOCKS',
+                        'Hanggang <strong>' + item.maxStock + ' pcs</strong> lang ang available sa inventory para sa <strong>' + escapeHtml(item.name) + '</strong> (' + escapeHtml(item.variant || 'Standard') + ').'
                     );
-                    showScannerToast('✕ Master Code "' + code + '" not found in inventory!', false);
+                    showScannerToast('Hanggang ' + item.maxStock + ' pcs lang ang available!', false);
+                    return;
                 }
-            })
-            .catch(function (err) {
-                playBeep(false);
-                showScannerToast('✕ Error looking up barcode: ' + err.message, false);
+                item.qty += 1;
+                hideCashierStockAlert();
+            } else if (action === 'dec') {
+                cart[idx].qty -= 1;
+                if (cart[idx].qty <= 0) {
+                    cart.splice(idx, 1);
+                }
+                hideCashierStockAlert();
+            }
+            saveCart();
+        });
+
+        if (clearBtn) {
+            clearBtn.addEventListener('click', function () {
+                cart = [];
+                hideCashierStockAlert();
+                saveCart();
             });
-    }
+        }
 
-    // --- Global Keypress Listener for Plug-and-Play Scanner Gun Anywhere on POS ---
-    let scanBuffer = '';
-    let lastKeyTime = Date.now();
+        // --- Checkout Submission with Server Validation & Cashier Alerts ---
+        if (submitBtn) {
+            submitBtn.addEventListener('click', function () {
+                if (!cart.length) return;
+                submitBtn.disabled = true;
 
-    window.addEventListener('keydown', function (e) {
-        const activeEl = document.activeElement;
-        const activeTag = activeEl ? activeEl.tagName.toLowerCase() : '';
-        const isSearchOrFormInput = activeEl && (activeTag === 'input' || activeTag === 'textarea');
+                const custInput = document.getElementById('posCustomerName');
+                const payInput = document.getElementById('posPaymentMethod');
+                const customerName = (custInput ? custInput.value.trim() : '') || 'Walk-in Customer';
+                const paymentMethod = (payInput ? payInput.value : '') || 'Cash';
 
-        const currentTime = Date.now();
-        const diff = currentTime - lastKeyTime;
-        lastKeyTime = currentTime;
+                // 1. Show Minimalist Loading Spinner
+                showCheckoutLoading();
 
-        if (e.key === 'Enter') {
-            if (scanBuffer.length >= 3 && diff < 120) {
-                e.preventDefault();
-                handleScanCode(scanBuffer);
+                fetch('{% url "checkout_api" %}', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': '{{ csrf_token }}'
+                    },
+                    body: JSON.stringify({
+                        items: cart,
+                        customer_name: customerName,
+                        payment_method: paymentMethod
+                    })
+                })
+                    .then(function (res) {
+                        return res.json().then(function (data) {
+                            return { status: res.status, data: data };
+                        });
+                    })
+                    .then(function (result) {
+                        const data = result.data;
+                        if (result.status === 200 && data.ok) {
+                            cart = [];
+                            saveCart();
+                            hideCashierStockAlert();
+
+                            if (custInput) custInput.value = '';
+
+                            // Play pleasant POS payment sound
+                            playBeep(true);
+
+                            // 2. Transition Spinner to Green Checkmark Icon & auto-reload
+                            showCheckoutSuccess(data.total_amount, data.order_number);
+                        } else {
+                            hideCheckoutStatus();
+                            submitBtn.disabled = false;
+                            playBeep(false);
+                            const errorMsgHtml = data.errors && data.errors.length
+                                ? data.errors.map(function (e) { return '<li>' + escapeHtml(e) + '</li>'; }).join('')
+                                : escapeHtml(data.error || 'Hindi ma-checkout ang mga item dahil walang sapat na stock.');
+
+                            showCashierStockAlert(
+                                'HINDI MA-CHECKOUT ANG ORDER: OUT OF STOCK',
+                                '<strong>Pansin sa Cashier:</strong> May mga produktong walang sapat na stock sa inventory:<ul style="margin: 8px 0 0 18px; padding: 0;">' + errorMsgHtml + '</ul>'
+                            );
+
+                            successMsg.className = 'checkout-msg checkout-msg-error';
+                            successMsg.innerHTML = '<strong>HINDI MA-CHECKOUT (OUT OF STOCK):</strong><br>' + (data.errors ? data.errors.join('<br>') : escapeHtml(data.error || 'Error sa checkout'));
+                            successMsg.style.display = 'block';
+                        }
+                    })
+                    .catch(function (err) {
+                        hideCheckoutStatus();
+                        submitBtn.disabled = false;
+                        playBeep(false);
+                        successMsg.className = 'checkout-msg checkout-msg-error';
+                        successMsg.textContent = 'Network / Server error: ' + err.message;
+                        successMsg.style.display = 'block';
+                    });
+            });
+        }
+
+        // Payment Method Tiles Toggle
+        document.querySelectorAll('.pos-payment-tile').forEach(function (tile) {
+            tile.addEventListener('click', function () {
+                document.querySelectorAll('.pos-payment-tile').forEach(function (t) { t.classList.remove('active'); });
+                this.classList.add('active');
+                const hidden = document.getElementById('posPaymentMethod');
+                if (hidden) hidden.value = this.getAttribute('data-method');
+            });
+        });
+
+        renderCart();
+
+        // --- Scan and Auto-Add to Cart (With Stock Validation & Anti-Double-Scan Protection) ---
+        let lastScannedCode = '';
+        let lastScanTimestamp = 0;
+
+        function handleScanCode(rawCode) {
+            const code = (rawCode || '').trim();
+            if (!code) return;
+
+            // Anti-duplicate protection: prevent duplicate processing if triggered multiple times within 400ms
+            const now = Date.now();
+            if (code === lastScannedCode && (now - lastScanTimestamp) < 400) {
+                return;
+            }
+            lastScannedCode = code;
+            lastScanTimestamp = now;
+
+            fetch('/api/barcode/' + encodeURIComponent(code) + '/')
+                .then(function (res) { return res.json(); })
+                .then(function (data) {
+                    if (data.found) {
+                        const variant = data.variant || 'Standard';
+                        const availableStock = parseInt(data.stock !== undefined ? data.stock : 0, 10);
+
+                        // 1. Check if scanned product is out of stock
+                        if (availableStock <= 0) {
+                            playBeep(false);
+                            showCashierStockAlert(
+                                'OUT OF STOCK (SCANNED ITEM)',
+                                'Ang na-scan na Master Code: <code>' + escapeHtml(code) + '</code><br><strong>' + escapeHtml(data.name) + '</strong> (' + escapeHtml(variant) + ') ay <strong>0 na ang stocks</strong> sa inventory at hindi maaaring i-checkout!'
+                            );
+                            showScannerToast('OUT OF STOCK: Walang stocks ang ' + data.name + ' (' + variant + ')!', false);
+                            return;
+                        }
+
+                        const cartKey = String(data.id) + '::' + String(variant);
+                        const existing = cart.find(function (c) { return c.key === cartKey; });
+
+                        // 2. Check if adding exceeds available stock
+                        if (existing) {
+                            if (existing.qty >= availableStock) {
+                                playBeep(false);
+                                showCashierStockAlert(
+                                    'SAGAD NA ANG STOCKS',
+                                    'Hanggang <strong>' + availableStock + ' pcs</strong> lang ang available na stock para sa <strong>' + escapeHtml(data.name) + '</strong> (' + escapeHtml(variant) + ').'
+                                );
+                                showScannerToast('Kulang ang stock: Hanggang ' + availableStock + ' pcs lang available!', false);
+                                return;
+                            }
+                            existing.qty += 1;
+                            existing.maxStock = availableStock;
+                        } else {
+                            cart.push({
+                                key: cartKey,
+                                id: data.id,
+                                name: data.name,
+                                variant: variant,
+                                price: parseFloat(data.price || 0),
+                                image: data.display_image || '',
+                                qty: 1,
+                                maxStock: availableStock
+                            });
+                        }
+
+                        hideCashierStockAlert();
+                        saveCart();
+                        playBeep(true);
+                        showScannerToast('Scanned: ' + data.name + ' (' + variant + ') added to cart!', true);
+                    } else {
+                        playBeep(false);
+                        showCashierStockAlert(
+                            'BARCODE NOT FOUND',
+                            'Ang Master Code / Barcode na <code>' + escapeHtml(code) + '</code> ay hindi mahanap sa database ng inventory.'
+                        );
+                        showScannerToast('Master Code "' + code + '" not found in inventory!', false);
+                    }
+                })
+                .catch(function (err) {
+                    playBeep(false);
+                    showScannerToast('Error looking up barcode: ' + err.message, false);
+                });
+        }
+
+        // --- Global Keypress Listener for Plug-and-Play Scanner Gun Anywhere on POS ---
+        let scanBuffer = '';
+        let lastKeyTime = Date.now();
+
+        window.addEventListener('keydown', function (e) {
+            const activeEl = document.activeElement;
+            const activeTag = activeEl ? activeEl.tagName.toLowerCase() : '';
+            const isSearchOrFormInput = activeEl && (activeTag === 'input' || activeTag === 'textarea');
+
+            const currentTime = Date.now();
+            const diff = currentTime - lastKeyTime;
+            lastKeyTime = currentTime;
+
+            if (e.key === 'Enter') {
+                if (scanBuffer.length >= 3 && diff < 120) {
+                    e.preventDefault();
+                    handleScanCode(scanBuffer);
+                    scanBuffer = '';
+                    return;
+                }
                 scanBuffer = '';
                 return;
             }
-            scanBuffer = '';
-            return;
-        }
 
-        // Only buffer if it's a printable single character
-        if (e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey) {
-            if (isSearchOrFormInput && diff > 100) {
-                scanBuffer = '';
-                return;
+            // Only buffer if it's a printable single character
+            if (e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey) {
+                if (isSearchOrFormInput && diff > 100) {
+                    scanBuffer = '';
+                    return;
+                }
+                if (diff > 120) {
+                    scanBuffer = '';
+                }
+                scanBuffer += e.key;
             }
-            if (diff > 120) {
-                scanBuffer = '';
-            }
-            scanBuffer += e.key;
-        }
+        });
     });
-});
 </script>

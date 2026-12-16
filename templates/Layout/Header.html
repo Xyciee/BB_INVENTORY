@@ -2,64 +2,72 @@
     <!-- Primary Dark Navbar -->
     <div class="navbar">
         <div class="navbar-container">
-            <a href="{% url 'analytics' %}" class="navbar-brand">
-                <div class="navbar-brand-logo-icon">BB</div>
+            <a href="{% url 'pos' %}" class="navbar-brand">
                 <span class="navbar-brand-title">
                     BABY BRIGHT
                 </span>
-                <span class="navbar-brand-badge">Enterprise POS</span>
             </a>
 
             <nav class="navbar-nav" id="navbarNav">
-                <a href="{% url 'pos' %}" class="nav-link {% if current_page == 'pos' or current_page == 'analytics' %}active{% endif %}"
+                <a href="{% url 'pos' %}"
+                    class="nav-link {% if current_page == 'pos' or current_page == 'analytics' %}active{% endif %}"
                     title="Point of Sale &amp; Catalog">
-                    <span class="nav-link-icon">🛒</span>
                     <span>POS / Catalog</span>
                 </a>
                 <a href="{% url 'inventory' %}" class="nav-link {% if current_page == 'inventory' %}active{% endif %}"
                     title="Inventory Database">
-                    <span class="nav-link-icon">📦</span>
                     <span>Inventory</span>
                 </a>
-                <a href="{% url 'categories' %}" class="nav-link {% if current_page == 'categories' %}active{% endif %}"
-                    title="Category Management">
-                    <span class="nav-link-icon">📂</span>
-                    <span>Categories</span>
+                <a href="{% url 'variants' %}" class="nav-link {% if current_page == 'variants' %}active{% endif %}"
+                    title="Product Variants">
+                    <span>Product Variants</span>
+                </a>
+                <a href="{% url 'stock_adjustment' %}" class="nav-link {% if current_page == 'stock_adjustment' %}active{% endif %}"
+                    title="Stock Adjustment">
+                    <span>Stock Adjustment</span>
                 </a>
                 <a href="{% url 'sales' %}" class="nav-link {% if current_page == 'sales' %}active{% endif %}"
-                    title="Sales Records &amp; Order History">
-                    <span class="nav-link-icon">🧾</span>
-                    <span>Sales Records</span>
+                    title="Sales Records">
+                    <span>Transactions</span>
                 </a>
-                <a href="{% url 'analytics_dashboard' %}" class="nav-link {% if current_page == 'analytics_dashboard' %}active{% endif %}"
-                    title="Business Analytics &amp; Reports">
-                    <span class="nav-link-icon">📊</span>
+                <a href="{% url 'analytics_dashboard' %}"
+                    class="nav-link {% if current_page == 'analytics_dashboard' %}active{% endif %}" title="Analytics">
                     <span>Analytics</span>
                 </a>
             </nav>
 
-            <div class="navbar-clock-wrap">
-                <span>🕒</span>
-                <span id="navbarLiveClock">Loading clock...</span>
+            <div class="navbar-right-tools">
+                <div class="navbar-clock-wrap">
+                    <span id="navbarLiveClock">Loading clock...</span>
+                </div>
+                {% if request.user.is_authenticated %}
+                <button type="button" class="navbar-logout-btn" onclick="openLogoutModal()"
+                    title="Sign out ({{ request.user.username }})">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+                        <polyline points="16 17 21 12 16 7"></polyline>
+                        <line x1="21" y1="12" x2="9" y2="12"></line>
+                    </svg>
+                    <span>Logout</span>
+                </button>
+                {% endif %}
             </div>
         </div>
     </div>
 
-    <!-- Secondary Product Filter Navbar (Shown on POS and Inventory) -->
-    {% if current_page != 'sales' and current_page != 'categories' and current_page != 'analytics_dashboard' %}
+    <!-- Secondary Product Category Filter Navbar (Shown on POS and Inventory) -->
+    {% if current_page != 'sales' and current_page != 'variants' and current_page != 'analytics_dashboard' and current_page != 'stock_adjustment' %}
     {% with selected_cat=request.GET.category|default:"all" %}
     <div class="filter-navbar">
         <div class="filter-navbar-container">
-            <a href="?category=all" class="filter-link {% if selected_cat == 'all' %}active{% endif %}">✨ ALL ITEMS</a>
-            {% for cat in all_categories %}
-            <a href="?category={{ cat.slug }}" class="filter-link {% if selected_cat == cat.slug %}active{% endif %}">
-                <span>{{ cat.icon|default:"✨" }}</span>
-                <span>{{ cat.name|upper }}</span>
-            </a>
-            {% empty %}
-            <a href="?category=lips" class="filter-link {% if selected_cat == 'lips' %}active{% endif %}">💄 LIPS</a>
-            <a href="?category=face" class="filter-link {% if selected_cat == 'face' %}active{% endif %}">✨ FACE</a>
-            {% endfor %}
+            <a href="?category=all" class="filter-link {% if selected_cat == 'all' %}active{% endif %}">ALL ITEMS</a>
+            <a href="?category=lips" class="filter-link {% if selected_cat == 'lips' %}active{% endif %}">LIPS</a>
+            <a href="?category=face" class="filter-link {% if selected_cat == 'face' %}active{% endif %}">FACE</a>
+            <a href="?category=eyes" class="filter-link {% if selected_cat == 'eyes' %}active{% endif %}">EYES</a>
+            <a href="?category=bath_and_body"
+                class="filter-link {% if selected_cat == 'bath_and_body' %}active{% endif %}">BATH &amp; BODY</a>
+            <a href="?category=fragrance"
+                class="filter-link {% if selected_cat == 'fragrance' %}active{% endif %}">FRAGRANCE</a>
         </div>
     </div>
     {% endwith %}
