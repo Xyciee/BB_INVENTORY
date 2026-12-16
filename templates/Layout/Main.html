@@ -246,6 +246,50 @@
             color: #ffffff;
         }
 
+        .navbar-audit-icon-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 34px;
+            height: 34px;
+            background: rgba(255, 255, 255, 0.06);
+            color: #cbd5e1;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+            text-decoration: none;
+            transition: all 0.16s ease;
+            flex-shrink: 0;
+        }
+
+        .navbar-audit-icon-btn:hover,
+        .navbar-audit-icon-btn.active {
+            background: rgba(37, 99, 235, 0.25);
+            border-color: rgba(96, 165, 250, 0.5);
+            color: #ffffff;
+        }
+
+        .navbar-role-badge {
+            font-size: 0.68rem;
+            font-weight: 800;
+            letter-spacing: 0.5px;
+            text-transform: uppercase;
+            padding: 3px 8px;
+            border-radius: 999px;
+            white-space: nowrap;
+        }
+
+        .role-badge-admin {
+            background: rgba(37, 99, 235, 0.22);
+            color: #93c5fd;
+            border: 1px solid rgba(96, 165, 250, 0.35);
+        }
+
+        .role-badge-cashier {
+            background: rgba(16, 185, 129, 0.2);
+            color: #6ee7b7;
+            border: 1px solid rgba(52, 211, 153, 0.35);
+        }
+
         /* Logout Confirmation Modal */
         .logout-modal-overlay {
             position: fixed;

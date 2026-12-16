@@ -2,10 +2,12 @@ import csv
 import json
 import re
 import uuid
+from functools import wraps
+from datetime import datetime
 from decimal import Decimal, InvalidOperation
 import pandas as pd
 from django.contrib import messages
-from django.contrib.auth import authenticate, login, logout
+from django.contrib.auth import authenticate, login, logout, get_user_model
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db import transaction
@@ -14,7 +16,76 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.db.models import Sum, Q, Count
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
-from .models import Product, ProductVariant, Sale, SalesOrder, StockAdjustment
+from .models import Product, ProductVariant, Sale, SalesOrder, StockAdjustment, AuditLog, UserAccessControl, get_or_create_uac
+
+
+def uac_required(module_key, is_api=False):
+    def decorator(view_func):
+        @wraps(view_func)
+        @login_required
+        def _wrapped(request, *args, **kwargs):
+            uac = get_or_create_uac(request.user)
+            if uac and uac.has_module_access(module_key):
+                return view_func(request, *args, **kwargs)
+            if is_api:
+                return JsonResponse({'ok': False, 'error': 'Access denied. You do not have permission for this module.'}, status=403)
+            messages.error(request, 'Access denied. Your account does not have permission to view that module.')
+            fallback = uac.first_allowed_url_name() if uac else None
+            if fallback:
+                return redirect(fallback)
+            return redirect('no_access')
+        return _wrapped
+    return decorator
+
+
+def admin_required(view_func):
+    @wraps(view_func)
+    @login_required
+    def _wrapped(request, *args, **kwargs):
+        uac = get_or_create_uac(request.user)
+        if uac and uac.is_admin:
+            return view_func(request, *args, **kwargs)
+        messages.error(request, 'Admin privileges are required to access User Access Control.')
+        fallback = uac.first_allowed_url_name() if uac else None
+        if fallback:
+            return redirect(fallback)
+        return redirect('no_access')
+    return _wrapped
+
+
+def _get_client_ip(request):
+    x_forwarded = request.META.get('HTTP_X_FORWARDED_FOR')
+    if x_forwarded:
+        return x_forwarded.split(',')[0].strip()
+    return (request.META.get('REMOTE_ADDR') or '').strip()
+
+
+def record_audit_log(
+    request,
+    module,
+    action,
+    target_name='',
+    target_code='',
+    quantity_change=None,
+    details='',
+    username_override=None,
+):
+    try:
+        user_obj = request.user if getattr(request, 'user', None) and request.user.is_authenticated else None
+        uname = username_override or (user_obj.username if user_obj else 'anonymous')
+        AuditLog.objects.create(
+            user=user_obj,
+            username=uname[:150],
+            module=module,
+            action=action,
+            target_name=str(target_name or '')[:255],
+            target_code=str(target_code or '')[:100],
+            quantity_change=quantity_change,
+            details=str(details or ''),
+            ip_address=_get_client_ip(request)[:64],
+        )
+    except Exception:
+        pass
 
 
 def login_view(request):
@@ -37,10 +108,27 @@ def login_view(request):
                     request.session.set_expiry(0)
                 else:
                     request.session.set_expiry(1209600)
+                record_audit_log(
+                    request,
+                    module='AUTH',
+                    action='LOGIN',
+                    target_name=user.username,
+                    details=f'User "{user.username}" signed in successfully.',
+                )
                 if next_url and url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()}):
                     return redirect(next_url)
-                return redirect('pos')
+                uac = get_or_create_uac(user)
+                home_target = uac.first_allowed_url_name() if uac else 'pos'
+                return redirect(home_target or 'no_access')
             else:
+                record_audit_log(
+                    request,
+                    module='AUTH',
+                    action='LOGIN_FAILED',
+                    target_name=username_value,
+                    details=f'Failed sign-in attempt for username "{username_value}".',
+                    username_override=username_value or 'anonymous',
+                )
                 error = 'Invalid username or password. Please try again.'
 
     return render(request, 'Pages/Login.html', {
@@ -52,6 +140,14 @@ def login_view(request):
 
 
 def logout_view(request):
+    if request.user.is_authenticated:
+        record_audit_log(
+            request,
+            module='AUTH',
+            action='LOGOUT',
+            target_name=request.user.username,
+            details=f'User "{request.user.username}" signed out.',
+        )
     logout(request)
     messages.info(request, 'You have been signed out.')
     return redirect('login')
@@ -94,7 +190,7 @@ def _get_filtered_products(request, per_page=8):
     return page_obj, qs, selected_category, search_query
 
 
-@login_required
+@uac_required('pos')
 def pos_view(request):
     page_obj, _, selected_category, search_query = _get_filtered_products(request, per_page=9)
     return render(request, 'Pages/PosCatalog.html', {
@@ -107,7 +203,7 @@ def pos_view(request):
     })
 
 
-@login_required
+@uac_required('analytics')
 def analytics_dashboard_view(request):
     period = request.GET.get('period', '30d').strip().lower()
     now = timezone.now()
@@ -256,7 +352,7 @@ def analytics_dashboard_view(request):
     })
 
 
-@login_required
+@uac_required('inventory')
 def inventory_view(request):
     error = None
 
@@ -308,6 +404,8 @@ def inventory_view(request):
             existing_sku_map = {}
             if product_id:
                 product = get_object_or_404(Product, pk=product_id)
+                old_stock = product.total_stock
+                old_price = product.price
                 existing_sku_map = {v.name.lower(): v.seller_sku for v in product.variants.all() if v.seller_sku}
                 product.barcode = barcode
                 product.name = name
@@ -318,7 +416,11 @@ def inventory_view(request):
                 if uploaded_image:
                     product.image = uploaded_image
                 product.save()
+                is_created = False
             else:
+                existing_prod = Product.objects.filter(barcode=barcode).first()
+                old_stock = existing_prod.total_stock if existing_prod else 0
+                old_price = existing_prod.price if existing_prod else Decimal('0.00')
                 defaults = {
                     'name': name,
                     'category': category,
@@ -326,7 +428,7 @@ def inventory_view(request):
                     'quantity': total_qty,
                     'price': price,
                 }
-                product, _ = Product.objects.update_or_create(
+                product, is_created = Product.objects.update_or_create(
                     barcode=barcode,
                     defaults=defaults,
                 )
@@ -344,6 +446,29 @@ def inventory_view(request):
                     seller_sku=final_sku,
                     stock=s_val,
                 )
+
+            if is_created:
+                record_audit_log(
+                    request,
+                    module='INVENTORY',
+                    action='PRODUCT_CREATE',
+                    target_name=product.name,
+                    target_code=product.barcode,
+                    quantity_change=total_qty,
+                    details=f'Added new product "{product.name}" (Category: {product.category_display}, Price: \u20B1{price:.2f}, Variants: {variant_summary_str}, Initial Stock: {total_qty} pcs).',
+                )
+            else:
+                delta_stock = total_qty - old_stock
+                record_audit_log(
+                    request,
+                    module='INVENTORY',
+                    action='PRODUCT_UPDATE',
+                    target_name=product.name,
+                    target_code=product.barcode,
+                    quantity_change=delta_stock if delta_stock != 0 else None,
+                    details=f'Updated product "{product.name}" (Category: {product.category_display}, Price: \u20B1{old_price:.2f} -> \u20B1{price:.2f}, Stock: {old_stock} -> {total_qty} pcs).',
+                )
+
             messages.success(request, f'Product "{product.name}" saved successfully!')
             return redirect('inventory')
         else:
@@ -370,7 +495,7 @@ def inventory_view(request):
     })
 
 
-@login_required
+@uac_required('sales')
 def sales_view(request):
     search_query = request.GET.get('q', '').strip()
     date_filter = request.GET.get('date', 'all').strip().lower()
@@ -440,15 +565,21 @@ def sales_view(request):
     })
 
 
-@login_required
+@uac_required('sales')
 def void_sales_order(request, order_id):
     if request.method == 'POST':
         order = get_object_or_404(SalesOrder, pk=order_id)
         order_num = order.order_number
+        customer_name = order.customer_name
+        total_items = order.total_items
+        total_amount = order.total_amount
+        payment_method = order.payment_method
+        voided_items_desc = []
         with transaction.atomic():
             for sale_item in order.items.select_related('product').all():
                 prod = sale_item.product
                 v_name = sale_item.variant_name
+                voided_items_desc.append(f"{prod.name} ({v_name or 'Standard'}) x{sale_item.quantity_sold}")
                 var_obj = prod.variants.filter(name=v_name).first() if v_name else None
                 if var_obj:
                     var_obj.stock += sale_item.quantity_sold
@@ -459,12 +590,28 @@ def void_sales_order(request, order_id):
                     prod.save()
             order.items.all().delete()
             order.delete()
+        record_audit_log(
+            request,
+            module='SALES',
+            action='ORDER_VOID',
+            target_name=f'Order #{order_num}',
+            target_code=order_num,
+            quantity_change=total_items,
+            details=f'Voided Order #{order_num} (Customer: {customer_name}, Payment: {payment_method}, Amount: \u20B1{total_amount:.2f}, Returned {total_items} pcs: {", ".join(voided_items_desc)}).',
+        )
         messages.success(request, f'Order #{order_num} was voided/deleted and inventory stocks were returned.')
     return redirect('sales')
 
 
-@login_required
+@uac_required('sales')
 def export_sales_csv(request):
+    record_audit_log(
+        request,
+        module='IMPORT_EXPORT',
+        action='DATA_EXPORT',
+        target_name='Sales Report CSV',
+        details='Exported Sales Report CSV.',
+    )
     response = HttpResponse(content_type='text/csv; charset=utf-8')
     filename = f"sales_report_{timezone.now().strftime('%Y%m%d_%H%M%S')}.csv"
     response['Content-Disposition'] = f'attachment; filename="{filename}"'
@@ -493,7 +640,7 @@ def export_sales_csv(request):
     return response
 
 
-@login_required
+@uac_required('variants')
 def variants_view(request):
     search_query = request.GET.get('q', '').strip()
     status_filter = request.GET.get('status', 'all').strip().lower()
@@ -538,6 +685,15 @@ def variants_view(request):
             stock=stock_val,
         )
         product.sync_variants()
+        record_audit_log(
+            request,
+            module='VARIANTS',
+            action='VARIANT_CREATE',
+            target_name=f'{product.name} - {name}',
+            target_code=seller_sku or product.barcode,
+            quantity_change=stock_val,
+            details=f'Added variant "{name}" to "{product.name}" (SKU: {seller_sku or "N/A"}, Initial Stock: {stock_val} pcs).',
+        )
         messages.success(request, f'Variant "{name}" added to "{product.name}" (Stock: {stock_val} pcs).')
         return redirect(request.META.get('HTTP_REFERER', 'variants'))
 
@@ -591,7 +747,7 @@ def variants_view(request):
     })
 
 
-@login_required
+@uac_required('variants')
 def toggle_product_variants(request, product_id):
     if request.method == 'POST':
         product = get_object_or_404(Product, pk=product_id)
@@ -606,11 +762,19 @@ def toggle_product_variants(request, product_id):
             )
         product.sync_variants()
         state_text = 'enabled' if product.has_variants else 'disabled'
+        record_audit_log(
+            request,
+            module='VARIANTS',
+            action='VARIANT_TOGGLE',
+            target_name=product.name,
+            target_code=product.barcode,
+            details=f'Variants {state_text} for product "{product.name}".',
+        )
         messages.success(request, f'Variants {state_text} for "{product.name}".')
     return redirect(request.META.get('HTTP_REFERER', 'variants'))
 
 
-@login_required
+@uac_required('variants')
 def add_variant_stock(request, variant_id):
     if request.method == 'POST':
         variant = get_object_or_404(ProductVariant, pk=variant_id)
@@ -623,14 +787,24 @@ def add_variant_stock(request, variant_id):
         if add_qty <= 0:
             messages.error(request, 'Please enter a stock quantity greater than 0.')
         else:
+            old_stock = variant.stock
             variant.stock += add_qty
             variant.save()
             variant.product.sync_variants()
+            record_audit_log(
+                request,
+                module='STOCK',
+                action='STOCK_ADD',
+                target_name=f'{variant.product.name} - {variant.name}',
+                target_code=variant.seller_sku or variant.product.barcode,
+                quantity_change=add_qty,
+                details=f'Added +{add_qty} pcs to "{variant.product.name} - {variant.name}" ({old_stock} -> {variant.stock} pcs).',
+            )
             messages.success(request, f'Added +{add_qty} pcs to "{variant.product.name} - {variant.name}" (New Stock: {variant.stock} pcs).')
     return redirect(request.META.get('HTTP_REFERER', 'variants'))
 
 
-@login_required
+@uac_required('variants')
 def add_product_stock(request, product_id):
     if request.method == 'POST':
         product = get_object_or_404(Product, pk=product_id)
@@ -643,13 +817,23 @@ def add_product_stock(request, product_id):
         if add_qty <= 0:
             messages.error(request, 'Please enter a stock quantity greater than 0.')
         else:
+            old_qty = product.quantity
             product.quantity += add_qty
             product.save(update_fields=['quantity', 'updated_at'])
+            record_audit_log(
+                request,
+                module='STOCK',
+                action='STOCK_ADD',
+                target_name=product.name,
+                target_code=product.barcode,
+                quantity_change=add_qty,
+                details=f'Added +{add_qty} pcs to "{product.name}" ({old_qty} -> {product.quantity} pcs).',
+            )
             messages.success(request, f'Added +{add_qty} pcs to "{product.name}" (New Stock: {product.quantity} pcs).')
     return redirect(request.META.get('HTTP_REFERER', 'variants'))
 
 
-@login_required
+@uac_required('variants')
 def edit_variant(request, variant_id):
     if request.method == 'POST':
         variant = get_object_or_404(ProductVariant, pk=variant_id)
@@ -679,6 +863,8 @@ def edit_variant(request, variant_id):
             messages.error(request, f'Variant "{name}" already exists for "{parent_product.name}".')
             return redirect(request.META.get('HTTP_REFERER', 'variants'))
 
+        old_name = variant.name
+        old_stock = variant.stock
         variant.name = name
         variant.seller_sku = seller_sku
         variant.description = description
@@ -686,23 +872,44 @@ def edit_variant(request, variant_id):
         variant.save()
 
         parent_product.sync_variants()
+        delta = stock_val - old_stock
+        record_audit_log(
+            request,
+            module='VARIANTS',
+            action='VARIANT_UPDATE',
+            target_name=f'{parent_product.name} - {name}',
+            target_code=seller_sku or parent_product.barcode,
+            quantity_change=delta if delta != 0 else None,
+            details=f'Edited variant "{old_name}" -> "{name}" for "{parent_product.name}" (SKU: {seller_sku or "N/A"}, Stock: {old_stock} -> {stock_val} pcs).',
+        )
         messages.success(request, f'Variant "{name}" updated successfully!')
     return redirect(request.META.get('HTTP_REFERER', 'variants'))
 
 
-@login_required
+@uac_required('variants')
 def delete_variant(request, variant_id):
     if request.method == 'POST':
         variant = get_object_or_404(ProductVariant, pk=variant_id)
         v_name = variant.name
+        v_sku = variant.seller_sku
+        v_stock = variant.stock
         parent_product = variant.product
         variant.delete()
         parent_product.sync_variants()
+        record_audit_log(
+            request,
+            module='VARIANTS',
+            action='VARIANT_DELETE',
+            target_name=f'{parent_product.name} - {v_name}',
+            target_code=v_sku or parent_product.barcode,
+            quantity_change=-v_stock if v_stock else 0,
+            details=f'Deleted variant "{v_name}" from "{parent_product.name}" (Previous Stock: {v_stock} pcs).',
+        )
         messages.success(request, f'Variant "{v_name}" deleted from "{parent_product.name}".')
     return redirect(request.META.get('HTTP_REFERER', 'variants'))
 
 
-@login_required
+@uac_required('pos', is_api=True)
 def checkout_api(request):
     if request.method != 'POST':
         return JsonResponse({'ok': False, 'error': 'Invalid request method.'}, status=405)
@@ -773,6 +980,7 @@ def checkout_api(request):
             total_amount=total_order,
         )
 
+        sold_summary = []
         for product, variant_obj, variant_name, qty in validated_items:
             unit_price = product.selling_price
             line_total = unit_price * qty
@@ -784,6 +992,7 @@ def checkout_api(request):
                 unit_price=unit_price,
                 total_amount=line_total,
             )
+            sold_summary.append(f"{product.name} ({variant_name or 'Standard'}) x{qty}")
             if variant_obj:
                 variant_obj.stock = max(0, variant_obj.stock - qty)
                 variant_obj.save()
@@ -791,6 +1000,16 @@ def checkout_api(request):
             else:
                 product.quantity = max(0, product.quantity - qty)
                 product.save()
+
+    record_audit_log(
+        request,
+        module='POS',
+        action='SALE_CHECKOUT',
+        target_name=f'Order #{sales_order.order_number}',
+        target_code=sales_order.order_number,
+        quantity_change=-sales_order.total_items,
+        details=f'Completed POS sale #{sales_order.order_number} for {sales_order.customer_name} ({sales_order.payment_method}, Total: \u20B1{sales_order.total_amount:.2f}, {sales_order.total_items} pcs): {", ".join(sold_summary)}.',
+    )
 
     return JsonResponse({
         'ok': True,
@@ -802,7 +1021,7 @@ def checkout_api(request):
     })
 
 
-@login_required
+@uac_required('inventory')
 def update_variant_stock(request, variant_id):
     if request.method == 'POST':
         variant_obj = get_object_or_404(ProductVariant, pk=variant_id)
@@ -815,6 +1034,16 @@ def update_variant_stock(request, variant_id):
                 variant_obj.save()
                 variant_obj.product.sync_variants()
                 if new_val != old_val:
+                    delta = new_val - old_val
+                    record_audit_log(
+                        request,
+                        module='STOCK',
+                        action='STOCK_SET',
+                        target_name=f'{variant_obj.product.name} - {variant_obj.name}',
+                        target_code=variant_obj.seller_sku or variant_obj.product.barcode,
+                        quantity_change=delta,
+                        details=f'Set stock for "{variant_obj.product.name} - {variant_obj.name}": {old_val} -> {new_val} pcs.',
+                    )
                     messages.success(
                         request,
                         f'Updated stock for "{variant_obj.product.name} - {variant_obj.name}": {old_val} -> {new_val} pcs.'
@@ -824,45 +1053,82 @@ def update_variant_stock(request, variant_id):
             return redirect(request.META.get('HTTP_REFERER', 'variants'))
 
         change = request.POST.get('change')
+        old_val = variant_obj.stock
         if change == 'inc':
             variant_obj.stock += 1
         elif change == 'dec' and variant_obj.stock > 0:
             variant_obj.stock -= 1
         variant_obj.save()
         variant_obj.product.sync_variants()
+        if variant_obj.stock != old_val:
+            delta = variant_obj.stock - old_val
+            record_audit_log(
+                request,
+                module='STOCK',
+                action='STOCK_ADD' if delta > 0 else 'STOCK_DEDUCT',
+                target_name=f'{variant_obj.product.name} - {variant_obj.name}',
+                target_code=variant_obj.seller_sku or variant_obj.product.barcode,
+                quantity_change=delta,
+                details=f'Quick stock update for "{variant_obj.product.name} - {variant_obj.name}": {old_val} -> {variant_obj.stock} pcs.',
+            )
     return redirect(request.META.get('HTTP_REFERER', 'variants'))
 
 
-@login_required
+@uac_required('inventory')
 def update_stock(request, pk):
     if request.method == 'POST':
         product = get_object_or_404(Product, pk=pk)
+        old_val = product.quantity
         change = request.POST.get('change')
         if change == 'inc':
             product.quantity += 1
         elif change == 'dec' and product.quantity > 0:
             product.quantity -= 1
         product.save()
+        if product.quantity != old_val:
+            delta = product.quantity - old_val
+            record_audit_log(
+                request,
+                module='STOCK',
+                action='STOCK_ADD' if delta > 0 else 'STOCK_DEDUCT',
+                target_name=product.name,
+                target_code=product.barcode,
+                quantity_change=delta,
+                details=f'Quick stock update for "{product.name}": {old_val} -> {product.quantity} pcs.',
+            )
     return redirect('inventory')
 
 
-@login_required
+@admin_required
 @transaction.atomic
 def delete_product(request, pk):
     if request.method == 'POST':
         try:
             product = get_object_or_404(Product, pk=pk)
             name = product.name
+            barcode = product.barcode
+            cat_disp = product.category_display
+            old_stock = product.total_stock
+            old_price = product.selling_price
             product.variants.all().delete()
             product.sales.all().delete()
             product.delete()
+            record_audit_log(
+                request,
+                module='INVENTORY',
+                action='PRODUCT_DELETE',
+                target_name=name,
+                target_code=barcode,
+                quantity_change=-old_stock if old_stock else 0,
+                details=f'Deleted product "{name}" (Category: {cat_disp}, Price: \u20B1{old_price:.2f}, Last Stock: {old_stock} pcs).',
+            )
             messages.success(request, f'Product "{name}" deleted successfully.')
         except Exception as e:
             messages.error(request, f'Error deleting product: {str(e)}')
     return redirect('inventory')
 
 
-@login_required
+@uac_required('inventory')
 def import_inventory(request):
     if request.method != 'POST':
         return redirect('inventory')
@@ -987,22 +1253,43 @@ def import_inventory(request):
                 product.save()
                 updated_count += 1
 
-            var_obj, _ = ProductVariant.objects.get_or_create(
+            var_obj, v_created = ProductVariant.objects.get_or_create(
                 product=product,
                 name=variant_name,
                 defaults={'stock': stock_val, 'seller_sku': seller_sku_val}
             )
+            old_v_stock = 0 if v_created else var_obj.stock
             var_obj.stock = stock_val
             if seller_sku_val:
                 var_obj.seller_sku = seller_sku_val
             var_obj.save()
             product.sync_variants()
 
+            delta_imp = stock_val - old_v_stock
+            record_audit_log(
+                request,
+                module='INVENTORY',
+                action='PRODUCT_CREATE' if v_created else 'PRODUCT_UPDATE',
+                target_name=f'{product.name} ({variant_name})' if variant_name != 'Standard' else product.name,
+                target_code=seller_sku_val or raw_code,
+                quantity_change=delta_imp if delta_imp != 0 else stock_val,
+                details=f'Imported via "{file.name}": "{product.name}" - {variant_name} (Stock: {old_v_stock} -> {stock_val} pcs, Price: \u20B1{product.selling_price:.2f}).',
+            )
+
+    record_audit_log(
+        request,
+        module='IMPORT_EXPORT',
+        action='INVENTORY_IMPORT',
+        target_name=file.name,
+        quantity_change=created_count + updated_count,
+        details=f'Completed Excel/CSV import "{file.name}": {created_count} added, {updated_count} updated, {skipped_count} skipped.',
+    )
+
     messages.success(request, f'Successfully imported {created_count + updated_count} items ({created_count} added, {updated_count} updated). {skipped_count} skipped.')
     return redirect('inventory')
 
 
-@login_required
+@uac_required('inventory')
 def download_sample_template(request):
     response = HttpResponse(content_type='text/csv')
     response['Content-Disposition'] = 'attachment; filename="sample_inventory_template.csv"'
@@ -1024,7 +1311,7 @@ def download_sample_template(request):
     return response
 
 
-@login_required
+@uac_required('pos', is_api=True)
 def barcode_lookup(request, barcode):
     code = barcode.strip()
     matched_variant_by_sku = ProductVariant.objects.select_related('product').filter(seller_sku__iexact=code).first()
@@ -1063,7 +1350,7 @@ def barcode_lookup(request, barcode):
     return JsonResponse({'found': False, 'error': f'Product with barcode / Seller SKU "{code}" not found.'})
 
 
-@login_required
+@uac_required('pos', is_api=True)
 def realtime_sales_api(request):
     total_sales_revenue = Sale.objects.aggregate(total=Sum('total_amount'))['total'] or Decimal('0.00')
     total_units_sold = Sale.objects.aggregate(total=Sum('quantity_sold'))['total'] or 0
@@ -1073,7 +1360,7 @@ def realtime_sales_api(request):
     })
 
 
-@login_required
+@uac_required('stock_adjustment')
 def stock_adjustment_view(request):
     if request.method == 'POST':
         product_id = request.POST.get('product_id', '').strip()
@@ -1158,6 +1445,18 @@ def stock_adjustment_view(request):
                 adjusted_by=request.user.username if request.user.is_authenticated else 'system',
             )
 
+            adj_action = 'STOCK_ADD' if adjustment_type == 'add' else ('STOCK_DEDUCT' if adjustment_type == 'deduct' else 'STOCK_SET')
+            reason_label = dict(StockAdjustment.REASON_CHOICES).get(reason, reason)
+            record_audit_log(
+                request,
+                module='STOCK',
+                action=adj_action,
+                target_name=f'{product.name} ({v_name})',
+                target_code=(variant_obj.seller_sku if variant_obj and variant_obj.seller_sku else product.barcode),
+                quantity_change=delta,
+                details=f'Stock adjustment ({reason_label}): "{product.name}" ({v_name}) {prev_stock} -> {new_stock} pcs.{(" Notes: " + notes) if notes else ""}',
+            )
+
         sign = '+' if delta > 0 else ''
         messages.success(
             request,
@@ -1238,8 +1537,15 @@ def stock_adjustment_view(request):
     })
 
 
-@login_required
+@uac_required('stock_adjustment')
 def export_adjustments_csv(request):
+    record_audit_log(
+        request,
+        module='IMPORT_EXPORT',
+        action='DATA_EXPORT',
+        target_name='Stock Adjustments CSV',
+        details='Exported Stock Adjustments CSV.',
+    )
     response = HttpResponse(content_type='text/csv; charset=utf-8')
     filename = f"stock_adjustments_{timezone.now().strftime('%Y%m%d_%H%M%S')}.csv"
     response['Content-Disposition'] = f'attachment; filename="{filename}"'
@@ -1265,3 +1571,443 @@ def export_adjustments_csv(request):
             adj.notes,
         ])
     return response
+
+
+def _filter_audit_logs(request):
+    search_query = request.GET.get('q', '').strip()
+    module_filter = request.GET.get('module', 'ALL').strip().upper()
+    action_filter = request.GET.get('action', 'ALL').strip().upper()
+    user_filter = request.GET.get('user', 'all').strip()
+    date_mode = request.GET.get('date_mode', 'all').strip().lower()
+    single_date = request.GET.get('single_date', '').strip()
+    start_date_str = request.GET.get('start_date', '').strip()
+    end_date_str = request.GET.get('end_date', '').strip()
+    month_filter = request.GET.get('month_filter', '').strip()
+    custom_days_str = request.GET.get('custom_days', '').strip()
+
+    valid_modules = {'ALL'} | {k for k, _ in AuditLog.MODULE_CHOICES}
+    valid_actions = {'ALL'} | {k for k, _ in AuditLog.ACTION_CHOICES}
+    if module_filter not in valid_modules:
+        module_filter = 'ALL'
+    if action_filter not in valid_actions:
+        action_filter = 'ALL'
+    if date_mode not in ('all', 'day', 'range', 'month', 'custom_days'):
+        date_mode = 'all'
+
+    qs = AuditLog.objects.select_related('user').all()
+    today = timezone.now().date()
+    date_filter_label = 'All Dates'
+    has_date_filter = False
+
+    if date_mode == 'day' and single_date:
+        try:
+            parsed_day = datetime.strptime(single_date, '%Y-%m-%d').date()
+            qs = qs.filter(created_at__date=parsed_day)
+            date_filter_label = parsed_day.strftime('%b %d, %Y')
+            has_date_filter = True
+        except ValueError:
+            date_mode = 'all'
+    elif date_mode == 'range' and (start_date_str or end_date_str):
+        p_start = None
+        p_end = None
+        try:
+            if start_date_str:
+                p_start = datetime.strptime(start_date_str, '%Y-%m-%d').date()
+            if end_date_str:
+                p_end = datetime.strptime(end_date_str, '%Y-%m-%d').date()
+        except ValueError:
+            p_start = None
+            p_end = None
+
+        if p_start and p_end and p_start > p_end:
+            p_start, p_end = p_end, p_start
+            start_date_str = p_start.strftime('%Y-%m-%d')
+            end_date_str = p_end.strftime('%Y-%m-%d')
+
+        if p_start:
+            qs = qs.filter(created_at__date__gte=p_start)
+        if p_end:
+            qs = qs.filter(created_at__date__lte=p_end)
+
+        if p_start and p_end:
+            date_filter_label = f"{p_start.strftime('%b %d')} – {p_end.strftime('%b %d, %Y')}"
+            has_date_filter = True
+        elif p_start:
+            date_filter_label = f"From {p_start.strftime('%b %d, %Y')}"
+            has_date_filter = True
+        elif p_end:
+            date_filter_label = f"Until {p_end.strftime('%b %d, %Y')}"
+            has_date_filter = True
+        else:
+            date_mode = 'all'
+    elif date_mode == 'month' and month_filter:
+        try:
+            parsed_month = datetime.strptime(month_filter, '%Y-%m')
+            qs = qs.filter(created_at__year=parsed_month.year, created_at__month=parsed_month.month)
+            date_filter_label = parsed_month.strftime('%B %Y')
+            has_date_filter = True
+        except ValueError:
+            date_mode = 'all'
+    elif date_mode == 'custom_days' and custom_days_str:
+        try:
+            days_val = max(1, min(365, int(custom_days_str)))
+            custom_days_str = str(days_val)
+            cutoff = today - timezone.timedelta(days=days_val - 1)
+            qs = qs.filter(created_at__date__gte=cutoff)
+            date_filter_label = 'Today' if days_val == 1 else f'Last {days_val} Days'
+            has_date_filter = True
+        except ValueError:
+            date_mode = 'all'
+    else:
+        date_mode = 'all'
+
+    if module_filter != 'ALL':
+        qs = qs.filter(module=module_filter)
+    if action_filter != 'ALL':
+        qs = qs.filter(action=action_filter)
+    if user_filter and user_filter.lower() != 'all':
+        qs = qs.filter(username__iexact=user_filter)
+    if search_query:
+        qs = qs.filter(
+            Q(username__icontains=search_query) |
+            Q(target_name__icontains=search_query) |
+            Q(target_code__icontains=search_query) |
+            Q(details__icontains=search_query) |
+            Q(ip_address__icontains=search_query)
+        )
+
+    return {
+        'qs': qs,
+        'search_query': search_query,
+        'module_filter': module_filter,
+        'action_filter': action_filter,
+        'user_filter': user_filter,
+        'date_mode': date_mode,
+        'single_date': single_date,
+        'start_date': start_date_str,
+        'end_date': end_date_str,
+        'month_filter': month_filter,
+        'custom_days': custom_days_str,
+        'date_filter_label': date_filter_label,
+        'has_date_filter': has_date_filter,
+    }
+
+
+@uac_required('audit_logs')
+def audit_logs_view(request):
+    ctx = _filter_audit_logs(request)
+    qs = ctx['qs']
+
+    page_number = request.GET.get('page', 1)
+    per_page_param = request.GET.get('per_page', '20').strip()
+    try:
+        per_page = int(per_page_param)
+        if per_page not in [15, 20, 50, 100]:
+            per_page = 20
+    except ValueError:
+        per_page = 20
+
+    today = timezone.now().date()
+    total_events = qs.count()
+    today_events = AuditLog.objects.filter(created_at__date=today).count()
+    inventory_add_events = qs.filter(action__in=['PRODUCT_CREATE', 'VARIANT_CREATE', 'STOCK_ADD', 'INVENTORY_IMPORT']).count()
+    active_users_count = qs.values('username').distinct().count()
+
+    distinct_usernames = list(
+        AuditLog.objects.values_list('username', flat=True).distinct().order_by('username')
+    )
+
+    paginator = Paginator(qs, per_page)
+    page_obj = paginator.get_page(page_number)
+
+    return render(request, 'Pages/AuditLogs.html', {
+        'page_title': 'Audit Logs',
+        'current_page': 'audit_logs',
+        'logs': page_obj,
+        'page_obj': page_obj,
+        'per_page': per_page,
+        'total_events': total_events,
+        'today_events': today_events,
+        'inventory_add_events': inventory_add_events,
+        'active_users_count': active_users_count,
+        'module_choices': AuditLog.MODULE_CHOICES,
+        'action_choices': AuditLog.ACTION_CHOICES,
+        'distinct_usernames': distinct_usernames,
+        **ctx,
+    })
+
+
+@uac_required('audit_logs')
+def export_audit_logs_csv(request):
+    ctx = _filter_audit_logs(request)
+    qs = ctx['qs'].order_by('created_at', 'id')
+
+    response = HttpResponse(content_type='text/csv; charset=utf-8')
+    filename = f"audit_logs_{timezone.now().strftime('%Y%m%d_%H%M%S')}.csv"
+    response['Content-Disposition'] = f'attachment; filename="{filename}"'
+    response.write('\ufeff')
+
+    writer = csv.writer(response)
+    writer.writerow([
+        'Date & Time', 'Username', 'IP Address', 'Module', 'Action',
+        'Target Item / Ref', 'Code / SKU', 'Qty Change', 'Details'
+    ])
+
+    for log in qs:
+        qty_str = ''
+        if log.quantity_change is not None:
+            qty_str = f"+{log.quantity_change}" if log.quantity_change > 0 else str(log.quantity_change)
+        writer.writerow([
+            log.created_at.strftime('%Y-%m-%d %H:%M:%S'),
+            log.username,
+            log.ip_address,
+            log.get_module_display(),
+            log.get_action_display(),
+            log.target_name,
+            log.target_code,
+            qty_str,
+            log.details,
+        ])
+    return response
+
+
+@login_required
+def no_access_view(request):
+    uac = get_or_create_uac(request.user)
+    if uac:
+        allowed = uac.first_allowed_url_name()
+        if allowed:
+            return redirect(allowed)
+    return render(request, 'Pages/NoAccess.html', {
+        'page_title': 'No Access',
+        'current_page': 'no_access',
+    })
+
+
+@admin_required
+def uac_view(request):
+    User = get_user_model()
+    all_users = User.objects.all().order_by('-is_superuser', 'username')
+
+    users_data = []
+    admin_count = 0
+    cashier_count = 0
+    active_count = 0
+
+    for u in all_users:
+        uac = get_or_create_uac(u)
+        if uac.is_admin:
+            admin_count += 1
+        else:
+            cashier_count += 1
+        if u.is_active:
+            active_count += 1
+        users_data.append({
+            'user': u,
+            'uac': uac,
+            'perms': uac.to_perms_dict(),
+        })
+
+    module_definitions = [
+        ('can_access_pos', 'POS / Catalog', 'Point of sale checkout & barcode scanning'),
+        ('can_access_inventory', 'Inventory', 'Add, edit, delete & import products'),
+        ('can_access_variants', 'Product Variants', 'Manage variants, SKUs & variant stock'),
+        ('can_access_stock_adjustment', 'Stock Adjustment', 'Manual stock in/out & audit counts'),
+        ('can_access_sales', 'Transactions', 'View sales records, receipts, void & export'),
+        ('can_access_analytics', 'Analytics', 'Revenue charts, top sellers & reports'),
+        ('can_access_audit_logs', 'Audit Logs', 'View & export full system activity logs'),
+    ]
+
+    return render(request, 'Pages/UAC.html', {
+        'page_title': 'User Access Control',
+        'current_page': 'uac',
+        'users_data': users_data,
+        'total_users_count': len(users_data),
+        'admin_count': admin_count,
+        'cashier_count': cashier_count,
+        'active_count': active_count,
+        'module_definitions': module_definitions,
+    })
+
+
+@admin_required
+def uac_create_user(request):
+    if request.method == 'POST':
+        User = get_user_model()
+        username = request.POST.get('username', '').strip()
+        password = request.POST.get('password', '')
+        full_name = request.POST.get('full_name', '').strip()
+        role = request.POST.get('role', 'cashier').strip().lower()
+        if role not in ('admin', 'cashier'):
+            role = 'cashier'
+
+        if not username:
+            messages.error(request, 'Username is required.')
+            return redirect('uac')
+        if len(password) < 4:
+            messages.error(request, 'Password must be at least 4 characters long.')
+            return redirect('uac')
+        if User.objects.filter(username__iexact=username).exists():
+            messages.error(request, f'Username "{username}" already exists.')
+            return redirect('uac')
+
+        first_name = ''
+        last_name = ''
+        if full_name:
+            parts = full_name.split(' ', 1)
+            first_name = parts[0]
+            last_name = parts[1] if len(parts) > 1 else ''
+
+        is_admin_role = (role == 'admin')
+        with transaction.atomic():
+            new_user = User.objects.create_user(
+                username=username,
+                password=password,
+                first_name=first_name,
+                last_name=last_name,
+                is_staff=is_admin_role,
+                is_superuser=False,
+            )
+            uac = UserAccessControl.objects.create(
+                user=new_user,
+                role=role,
+                can_access_pos=True if is_admin_role else (request.POST.get('can_access_pos') == 'on'),
+                can_access_inventory=True if is_admin_role else (request.POST.get('can_access_inventory') == 'on'),
+                can_access_variants=True if is_admin_role else (request.POST.get('can_access_variants') == 'on'),
+                can_access_stock_adjustment=True if is_admin_role else (request.POST.get('can_access_stock_adjustment') == 'on'),
+                can_access_sales=True if is_admin_role else (request.POST.get('can_access_sales') == 'on'),
+                can_access_analytics=True if is_admin_role else (request.POST.get('can_access_analytics') == 'on'),
+                can_access_audit_logs=True if is_admin_role else (request.POST.get('can_access_audit_logs') == 'on'),
+            )
+
+        enabled_mods = [k for k, v in uac.to_perms_dict().items() if k in UserAccessControl.MODULE_FIELD_MAP and v]
+        record_audit_log(
+            request,
+            module='UAC',
+            action='UAC_USER_CREATE',
+            target_name=new_user.username,
+            target_code=role.upper(),
+            details=f'Created {role.title()} account "{new_user.username}" with access to: {", ".join(enabled_mods) or "None"}.',
+        )
+        messages.success(request, f'{role.title()} account "{new_user.username}" created successfully!')
+    return redirect('uac')
+
+
+@admin_required
+def uac_update_permissions(request, user_id):
+    if request.method == 'POST':
+        User = get_user_model()
+        target_user = get_object_or_404(User, pk=user_id)
+        uac = get_or_create_uac(target_user)
+
+        if target_user.is_superuser:
+            messages.info(request, f'Superuser "{target_user.username}" always has full Admin access.')
+            return redirect('uac')
+
+        new_role = request.POST.get('role', uac.role).strip().lower()
+        if new_role not in ('admin', 'cashier'):
+            new_role = 'cashier'
+
+        if target_user.id == request.user.id and new_role != 'admin':
+            messages.error(request, 'You cannot downgrade your own account from Admin to Cashier.')
+            return redirect('uac')
+
+        uac.role = new_role
+        if new_role == 'admin':
+            uac.can_access_pos = True
+            uac.can_access_inventory = True
+            uac.can_access_variants = True
+            uac.can_access_stock_adjustment = True
+            uac.can_access_sales = True
+            uac.can_access_analytics = True
+            uac.can_access_audit_logs = True
+            target_user.is_staff = True
+        else:
+            uac.can_access_pos = request.POST.get('can_access_pos') == 'on'
+            uac.can_access_inventory = request.POST.get('can_access_inventory') == 'on'
+            uac.can_access_variants = request.POST.get('can_access_variants') == 'on'
+            uac.can_access_stock_adjustment = request.POST.get('can_access_stock_adjustment') == 'on'
+            uac.can_access_sales = request.POST.get('can_access_sales') == 'on'
+            uac.can_access_analytics = request.POST.get('can_access_analytics') == 'on'
+            uac.can_access_audit_logs = request.POST.get('can_access_audit_logs') == 'on'
+            target_user.is_staff = False
+
+        target_user.save(update_fields=['is_staff'])
+        uac.save()
+
+        enabled_mods = [k for k, v in uac.to_perms_dict().items() if k in UserAccessControl.MODULE_FIELD_MAP and v]
+        record_audit_log(
+            request,
+            module='UAC',
+            action='UAC_PERMS_UPDATE',
+            target_name=target_user.username,
+            target_code=new_role.upper(),
+            details=f'Updated permissions for "{target_user.username}" (Role: {new_role.title()}, Allowed Modules: {", ".join(enabled_mods) or "None"}).',
+        )
+        messages.success(request, f'Access permissions updated for "{target_user.username}".')
+    return redirect('uac')
+
+
+@admin_required
+def uac_toggle_active(request, user_id):
+    if request.method == 'POST':
+        User = get_user_model()
+        target_user = get_object_or_404(User, pk=user_id)
+        if target_user.id == request.user.id or target_user.is_superuser:
+            messages.error(request, 'Cannot deactivate this Admin account.')
+            return redirect('uac')
+        target_user.is_active = not target_user.is_active
+        target_user.save(update_fields=['is_active'])
+        status_label = 'activated' if target_user.is_active else 'deactivated'
+        record_audit_log(
+            request,
+            module='UAC',
+            action='UAC_PERMS_UPDATE',
+            target_name=target_user.username,
+            details=f'Account "{target_user.username}" was {status_label}.',
+        )
+        messages.success(request, f'Account "{target_user.username}" has been {status_label}.')
+    return redirect('uac')
+
+
+@admin_required
+def uac_reset_password(request, user_id):
+    if request.method == 'POST':
+        User = get_user_model()
+        target_user = get_object_or_404(User, pk=user_id)
+        new_password = request.POST.get('new_password', '')
+        if len(new_password) < 4:
+            messages.error(request, 'New password must be at least 4 characters long.')
+            return redirect('uac')
+        target_user.set_password(new_password)
+        target_user.save()
+        record_audit_log(
+            request,
+            module='UAC',
+            action='UAC_PERMS_UPDATE',
+            target_name=target_user.username,
+            details=f'Password was reset for user "{target_user.username}".',
+        )
+        messages.success(request, f'Password updated for "{target_user.username}".')
+    return redirect('uac')
+
+
+@admin_required
+def uac_delete_user(request, user_id):
+    if request.method == 'POST':
+        User = get_user_model()
+        target_user = get_object_or_404(User, pk=user_id)
+        if target_user.id == request.user.id or target_user.is_superuser:
+            messages.error(request, 'Cannot delete this Admin account.')
+            return redirect('uac')
+        uname = target_user.username
+        target_user.delete()
+        record_audit_log(
+            request,
+            module='UAC',
+            action='UAC_USER_DELETE',
+            target_name=uname,
+            details=f'Deleted user account "{uname}".',
+        )
+        messages.success(request, f'User account "{uname}" was deleted.')
+    return redirect('uac')

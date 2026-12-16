@@ -27,4 +27,13 @@ urlpatterns = [
     path('variants/add-product-stock/<int:product_id>/', views.add_product_stock, name='add_product_stock'),
     path('variants/edit/<int:variant_id>/', views.edit_variant, name='edit_variant'),
     path('variants/delete/<int:variant_id>/', views.delete_variant, name='delete_variant'),
+    path('audit-logs/', views.audit_logs_view, name='audit_logs'),
+    path('audit-logs/export/', views.export_audit_logs_csv, name='export_audit_logs_csv'),
+    path('uac/', views.uac_view, name='uac'),
+    path('uac/create-user/', views.uac_create_user, name='uac_create_user'),
+    path('uac/permissions/<int:user_id>/', views.uac_update_permissions, name='uac_update_permissions'),
+    path('uac/toggle-active/<int:user_id>/', views.uac_toggle_active, name='uac_toggle_active'),
+    path('uac/reset-password/<int:user_id>/', views.uac_reset_password, name='uac_reset_password'),
+    path('uac/delete-user/<int:user_id>/', views.uac_delete_user, name='uac_delete_user'),
+    path('no-access/', views.no_access_view, name='no_access'),
 ]
