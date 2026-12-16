@@ -1,0 +1,1768 @@
+{% extends 'Layout/Main.html' %}
+
+{% block content %}
+<style>
+    .sa-wrapper {
+        display: flex;
+        flex-direction: column;
+        gap: 24px;
+    }
+
+    /* Header Bar */
+    .sa-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        flex-wrap: wrap;
+    }
+
+    .sa-title-area h1 {
+        font-size: 1.65rem;
+        font-weight: 800;
+        letter-spacing: -0.025em;
+        color: var(--text-main);
+        margin-bottom: 4px;
+    }
+
+    .sa-title-area p {
+        font-size: 0.9rem;
+        color: var(--text-muted);
+    }
+
+    .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        padding: 10px 18px;
+        border-radius: 10px;
+        font-family: var(--font-main);
+        font-size: 0.88rem;
+        font-weight: 700;
+        cursor: pointer;
+        border: 1px solid transparent;
+        text-decoration: none;
+        transition: all 0.16s ease;
+    }
+
+    .btn-primary {
+        background: var(--primary);
+        color: #ffffff;
+        box-shadow: 0 2px 6px rgba(15, 23, 42, 0.18);
+    }
+
+    .btn-primary:hover {
+        background: var(--primary-light);
+        transform: translateY(-1px);
+    }
+
+    .btn-outline {
+        background: #ffffff;
+        color: var(--text-main);
+        border-color: var(--border);
+    }
+
+    .btn-outline:hover {
+        background: #f8fafc;
+        border-color: #cbd5e1;
+    }
+
+    /* KPI Summary Cards */
+    .kpi-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 16px;
+    }
+
+    .kpi-card {
+        background: #ffffff;
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 20px 22px;
+        box-shadow: var(--shadow-xs);
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        transition: all 0.2s ease;
+    }
+
+    .kpi-card:hover {
+        transform: translateY(-2px);
+        box-shadow: var(--shadow-md);
+        border-color: #cbd5e1;
+    }
+
+    .kpi-label {
+        font-size: 0.76rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.6px;
+        color: var(--text-muted);
+    }
+
+    .kpi-val {
+        font-size: 1.75rem;
+        font-weight: 800;
+        color: var(--text-main);
+        letter-spacing: -0.025em;
+        line-height: 1.15;
+    }
+
+    .kpi-val.positive {
+        color: #059669;
+    }
+
+    .kpi-val.negative {
+        color: #dc2626;
+    }
+
+    .kpi-sub {
+        font-size: 0.78rem;
+        color: var(--text-muted);
+        font-weight: 500;
+    }
+
+    /* Panel Cards */
+    .panel-card {
+        background: #ffffff;
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 24px 26px;
+        box-shadow: var(--shadow-sm);
+    }
+
+    .panel-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 20px;
+        padding-bottom: 14px;
+        border-bottom: 1px solid #f1f5f9;
+        flex-wrap: wrap;
+    }
+
+    .panel-title {
+        font-size: 1.08rem;
+        font-weight: 800;
+        color: var(--text-main);
+        letter-spacing: -0.015em;
+    }
+
+    .panel-subtitle {
+        font-size: 0.83rem;
+        color: var(--text-muted);
+        margin-top: 2px;
+    }
+
+    /* Quick Scan / Barcode Bar */
+    .quick-scan-wrap {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        background: #f8fafc;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 6px 10px;
+        min-width: 280px;
+    }
+
+    .quick-scan-input {
+        border: none;
+        background: transparent;
+        outline: none;
+        font-family: var(--font-mono);
+        font-size: 0.82rem;
+        color: var(--text-main);
+        width: 100%;
+    }
+
+    .quick-scan-status {
+        font-size: 0.76rem;
+        font-weight: 600;
+        margin-top: 4px;
+        min-height: 16px;
+    }
+
+    /* Adjustment Form Grid (inside modal) */
+    .sa-form-grid {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 16px;
+    }
+
+    @media (max-width: 640px) {
+        .sa-form-grid {
+            grid-template-columns: 1fr;
+        }
+    }
+
+    /* Stock Adjustment Modal */
+    .sa-modal-overlay {
+        position: fixed;
+        inset: 0;
+        background: rgba(11, 17, 32, 0.55);
+        backdrop-filter: blur(6px);
+        z-index: 100000;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+    }
+
+    .sa-modal-overlay.active {
+        display: flex;
+    }
+
+    .sa-modal-card {
+        background: #ffffff;
+        border-radius: 16px;
+        max-width: 660px;
+        width: 100%;
+        padding: 26px 28px;
+        box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.35);
+        max-height: 92vh;
+        overflow-y: auto;
+        border: 1px solid var(--border);
+    }
+
+    @media (min-height: 640px) {
+        .sa-modal-card {
+            overflow: visible;
+        }
+    }
+
+    /* Hybrid Searchable Dropdown (Combobox) */
+    .hybrid-combo {
+        position: relative;
+        width: 100%;
+    }
+
+    .hybrid-combo-control {
+        position: relative;
+        display: flex;
+        align-items: center;
+    }
+
+    .hybrid-combo-search-icon {
+        position: absolute;
+        left: 11px;
+        color: #94a3b8;
+        display: inline-flex;
+        align-items: center;
+        pointer-events: none;
+    }
+
+    .hybrid-combo-input {
+        width: 100%;
+        padding: 10px 58px 10px 34px;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        background: #ffffff;
+        font-family: var(--font-main);
+        font-size: 0.88rem;
+        color: var(--text-main);
+        outline: none;
+        transition: all 0.15s ease;
+    }
+
+    .hybrid-combo-input.no-left-icon {
+        padding-left: 13px;
+    }
+
+    .hybrid-combo-input:focus {
+        border-color: var(--primary);
+        box-shadow: 0 0 0 3px rgba(15, 23, 42, 0.08);
+    }
+
+    .hybrid-combo-input:disabled {
+        background: #f8fafc;
+        color: #94a3b8;
+        cursor: not-allowed;
+    }
+
+    .hybrid-combo-input.is-invalid {
+        border-color: #dc2626;
+        box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.1);
+    }
+
+    .hybrid-combo-actions {
+        position: absolute;
+        right: 6px;
+        display: inline-flex;
+        align-items: center;
+        gap: 2px;
+    }
+
+    .hybrid-combo-clear,
+    .hybrid-combo-toggle {
+        width: 26px;
+        height: 26px;
+        border: none;
+        background: transparent;
+        color: #64748b;
+        border-radius: 6px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: all 0.14s ease;
+    }
+
+    .hybrid-combo-clear:hover,
+    .hybrid-combo-toggle:hover {
+        background: #f1f5f9;
+        color: var(--text-main);
+    }
+
+    .hybrid-combo-clear {
+        display: none;
+        font-size: 1rem;
+        line-height: 1;
+    }
+
+    .hybrid-combo-clear.visible {
+        display: inline-flex;
+    }
+
+    .hybrid-combo.open .hybrid-combo-toggle svg {
+        transform: rotate(180deg);
+    }
+
+    .hybrid-combo-toggle svg {
+        transition: transform 0.16s ease;
+    }
+
+    .hybrid-combo-menu {
+        position: absolute;
+        top: calc(100% + 5px);
+        left: 0;
+        right: 0;
+        background: #ffffff;
+        border: 1px solid #cbd5e1;
+        border-radius: 10px;
+        box-shadow: 0 14px 28px -6px rgba(15, 23, 42, 0.18), 0 4px 10px -2px rgba(15, 23, 42, 0.08);
+        max-height: 230px;
+        overflow-y: auto;
+        z-index: 100050;
+        display: none;
+        padding: 4px;
+    }
+
+    .hybrid-combo.open .hybrid-combo-menu {
+        display: block;
+    }
+
+    .hybrid-combo-option {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 9px 11px;
+        border-radius: 7px;
+        cursor: pointer;
+        font-size: 0.85rem;
+        color: var(--text-main);
+        transition: background 0.12s ease;
+    }
+
+    .hybrid-combo-option:hover,
+    .hybrid-combo-option.highlighted {
+        background: #f1f5f9;
+    }
+
+    .hybrid-combo-option.selected {
+        background: #eff6ff;
+        color: #1d4ed8;
+        font-weight: 700;
+    }
+
+    .hybrid-opt-main {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        min-width: 0;
+    }
+
+    .hybrid-opt-title {
+        font-weight: 600;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .hybrid-opt-sub {
+        font-size: 0.73rem;
+        color: var(--text-muted);
+        font-family: var(--font-mono);
+    }
+
+    .hybrid-opt-badge {
+        font-size: 0.72rem;
+        font-weight: 700;
+        padding: 2px 7px;
+        border-radius: 999px;
+        background: #f1f5f9;
+        color: var(--text-secondary);
+        white-space: nowrap;
+        flex-shrink: 0;
+    }
+
+    .hybrid-combo-empty {
+        padding: 14px 12px;
+        text-align: center;
+        font-size: 0.82rem;
+        color: var(--text-muted);
+    }
+
+    /* Up / Number / Down Stock Stepper */
+    .sa-adjust-row {
+        display: grid;
+        grid-template-columns: 160px 1fr;
+        gap: 18px;
+        margin-top: 16px;
+        align-items: stretch;
+    }
+
+    @media (max-width: 640px) {
+        .sa-adjust-row {
+            grid-template-columns: 1fr;
+        }
+    }
+
+    .stepper-box {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        overflow: hidden;
+        background: #ffffff;
+        box-shadow: var(--shadow-xs);
+    }
+
+    .stepper-btn {
+        height: 40px;
+        border: none;
+        background: #f8fafc;
+        color: var(--text-main);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: all 0.14s ease;
+    }
+
+    .stepper-btn:hover:not(:disabled) {
+        background: #e2e8f0;
+    }
+
+    .stepper-btn.stepper-up:hover:not(:disabled) {
+        background: #ecfdf5;
+        color: #047857;
+    }
+
+    .stepper-btn.stepper-down:hover:not(:disabled) {
+        background: #fef2f2;
+        color: #b91c1c;
+    }
+
+    .stepper-btn:disabled {
+        opacity: 0.4;
+        cursor: not-allowed;
+    }
+
+    .stepper-number-wrap {
+        border-top: 1px solid var(--border);
+        border-bottom: 1px solid var(--border);
+        background: #ffffff;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 8px 10px;
+        flex: 1;
+    }
+
+    .stepper-number-input {
+        width: 100%;
+        border: none;
+        outline: none;
+        text-align: center;
+        font-family: var(--font-mono);
+        font-size: 1.75rem;
+        font-weight: 800;
+        color: var(--text-main);
+        background: transparent;
+        -moz-appearance: textfield;
+        appearance: textfield;
+    }
+
+    .stepper-number-input::-webkit-outer-spin-button,
+    .stepper-number-input::-webkit-inner-spin-button {
+        -webkit-appearance: none;
+        appearance: none;
+        margin: 0;
+    }
+
+    .stepper-number-input:disabled {
+        color: #94a3b8;
+        cursor: not-allowed;
+    }
+
+    .stepper-unit-label {
+        font-size: 0.7rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.6px;
+        color: var(--text-muted);
+        margin-top: 2px;
+    }
+
+    .sa-meta-stack {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        justify-content: space-between;
+    }
+
+    .sa-modal-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding-bottom: 14px;
+        margin-bottom: 20px;
+        border-bottom: 1px solid #f1f5f9;
+    }
+
+    .sa-modal-close {
+        width: 34px;
+        height: 34px;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+        background: #ffffff;
+        color: var(--text-muted);
+        font-size: 1.25rem;
+        line-height: 1;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: all 0.15s ease;
+    }
+
+    .sa-modal-close:hover {
+        background: #f8fafc;
+        color: var(--text-main);
+        border-color: #cbd5e1;
+    }
+
+    .sa-modal-footer {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 10px;
+        margin-top: 20px;
+        padding-top: 16px;
+        border-top: 1px solid #f1f5f9;
+    }
+
+    .form-group {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+    }
+
+    .form-group.span-2 {
+        grid-column: span 2;
+    }
+
+    @media (max-width: 640px) {
+        .form-group.span-2 {
+            grid-column: span 1;
+        }
+    }
+
+    .form-label {
+        font-size: 0.8rem;
+        font-weight: 700;
+        color: var(--text-secondary);
+        text-transform: uppercase;
+        letter-spacing: 0.4px;
+    }
+
+    .form-control,
+    .form-select {
+        width: 100%;
+        padding: 10px 13px;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        background: #ffffff;
+        font-family: var(--font-main);
+        font-size: 0.88rem;
+        color: var(--text-main);
+        outline: none;
+        transition: all 0.15s ease;
+    }
+
+    .form-control:focus,
+    .form-select:focus {
+        border-color: var(--primary);
+        box-shadow: 0 0 0 3px rgba(15, 23, 42, 0.08);
+    }
+
+    /* Live Stock Preview Bar */
+    .preview-bar {
+        margin-top: 20px;
+        padding: 14px 18px;
+        border-radius: 12px;
+        background: #f8fafc;
+        border: 1px solid var(--border);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        flex-wrap: wrap;
+    }
+
+    .preview-metrics {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        flex-wrap: wrap;
+    }
+
+    .preview-chip {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+    }
+
+    .preview-chip-label {
+        font-size: 0.7rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        color: var(--text-muted);
+    }
+
+    .preview-chip-val {
+        font-size: 1.05rem;
+        font-weight: 800;
+        color: var(--text-main);
+        font-family: var(--font-mono);
+    }
+
+    .preview-arrow {
+        color: #94a3b8;
+        font-weight: 800;
+        font-size: 1.1rem;
+    }
+
+    .preview-delta-badge {
+        font-family: var(--font-mono);
+        font-size: 0.82rem;
+        font-weight: 700;
+        padding: 4px 10px;
+        border-radius: 999px;
+        background: #e2e8f0;
+        color: var(--text-secondary);
+    }
+
+    .preview-delta-badge.pos {
+        background: #ecfdf5;
+        color: #047857;
+        border: 1px solid #a7f3d0;
+    }
+
+    .preview-delta-badge.neg {
+        background: #fef2f2;
+        color: #b91c1c;
+        border: 1px solid #fecaca;
+    }
+
+    .preview-delta-badge.err {
+        background: #fff1f2;
+        color: #be123c;
+        border: 1px solid #fda4af;
+    }
+
+    /* Filter Toolbar */
+    .filter-toolbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin-bottom: 18px;
+    }
+
+    .search-box {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex: 1;
+        min-width: 240px;
+        max-width: 420px;
+    }
+
+    .filter-selects {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+    }
+
+    .filter-select {
+        padding: 9px 13px;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        background: #ffffff;
+        font-family: var(--font-main);
+        font-size: 0.85rem;
+        font-weight: 600;
+        color: var(--text-main);
+        outline: none;
+        cursor: pointer;
+    }
+
+    .filter-select:focus {
+        border-color: var(--primary);
+    }
+
+    /* History Table */
+    .table-wrap {
+        width: 100%;
+        overflow-x: auto;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+    }
+
+    table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.87rem;
+    }
+
+    th {
+        background: #f8fafc;
+        color: var(--text-muted);
+        font-size: 0.74rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        text-align: left;
+        padding: 12px 14px;
+        border-bottom: 1px solid var(--border);
+        white-space: nowrap;
+    }
+
+    td {
+        padding: 13px 14px;
+        border-bottom: 1px solid #f1f5f9;
+        vertical-align: middle;
+        color: var(--text-main);
+    }
+
+    tbody tr:last-child td {
+        border-bottom: none;
+    }
+
+    tbody tr:hover td {
+        background: #fbfcfe;
+    }
+
+    .type-badge {
+        display: inline-flex;
+        align-items: center;
+        padding: 3px 10px;
+        border-radius: 999px;
+        font-size: 0.74rem;
+        font-weight: 700;
+        white-space: nowrap;
+    }
+
+    .type-add {
+        background: #ecfdf5;
+        color: #047857;
+        border: 1px solid #a7f3d0;
+    }
+
+    .type-deduct {
+        background: #fef2f2;
+        color: #b91c1c;
+        border: 1px solid #fecaca;
+    }
+
+    .type-set {
+        background: #eff6ff;
+        color: #1d4ed8;
+        border: 1px solid #bfdbfe;
+    }
+
+    .delta-pill {
+        font-family: var(--font-mono);
+        font-size: 0.8rem;
+        font-weight: 700;
+        padding: 2px 8px;
+        border-radius: 6px;
+        display: inline-block;
+    }
+
+    .delta-pos {
+        background: #ecfdf5;
+        color: #047857;
+    }
+
+    .delta-neg {
+        background: #fef2f2;
+        color: #b91c1c;
+    }
+
+    .delta-zero {
+        background: #f1f5f9;
+        color: #64748b;
+    }
+
+    .stock-flow {
+        font-family: var(--font-mono);
+        font-size: 0.82rem;
+        color: var(--text-secondary);
+        white-space: nowrap;
+    }
+
+    .reason-pill {
+        display: inline-block;
+        padding: 3px 9px;
+        border-radius: 6px;
+        background: #f1f5f9;
+        color: var(--text-secondary);
+        font-size: 0.77rem;
+        font-weight: 600;
+        white-space: nowrap;
+    }
+
+    .notes-cell {
+        max-width: 240px;
+        color: var(--text-muted);
+        font-size: 0.82rem;
+        line-height: 1.4;
+    }
+
+    /* Pagination */
+    .pagination-wrap {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        margin-top: 20px;
+        flex-wrap: wrap;
+    }
+
+    .pagination-info {
+        font-size: 0.84rem;
+        color: var(--text-muted);
+        font-weight: 600;
+    }
+
+    .pagination-info strong {
+        color: var(--text-main);
+    }
+
+    .pagination-bar {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+    }
+
+    .page-link {
+        padding: 7px 13px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        font-size: 0.83rem;
+        font-weight: 700;
+        color: var(--text-main);
+        text-decoration: none;
+        background: #ffffff;
+        transition: all 0.15s ease;
+    }
+
+    .page-link:hover:not(.disabled):not(.active) {
+        background: #f8fafc;
+        border-color: #cbd5e1;
+    }
+
+    .page-link.active {
+        background: #0f172a;
+        color: #ffffff;
+        border-color: #0f172a;
+    }
+
+    .page-link.disabled {
+        color: #94a3b8;
+        background: #f8fafc;
+        pointer-events: none;
+    }
+</style>
+
+<div class="sa-wrapper" id="saWrapper" data-products="{{ products_json }}" data-reasons="{{ reasons_json }}">
+    <!-- Page Header -->
+    <div class="sa-header">
+        <div class="sa-title-area">
+            <h1>Stock Adjustment</h1>
+        </div>
+        <div style="display: flex; align-items: center; gap: 10px;">
+            <a href="{% url 'export_adjustments_csv' %}" class="btn btn-outline">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                    <polyline points="7 10 12 15 17 10"></polyline>
+                    <line x1="12" y1="15" x2="12" y2="3"></line>
+                </svg>
+                <span>Export CSV</span>
+            </a>
+        </div>
+    </div>
+
+    <!-- KPI Cards -->
+    <div class="kpi-grid">
+        <div class="kpi-card">
+            <span class="kpi-label">Total Adjustments</span>
+            <span class="kpi-val">{{ total_adjustments }}</span>
+        </div>
+        <div class="kpi-card">
+            <span class="kpi-label">Today's Adjustments</span>
+            <span class="kpi-val">{{ today_adjustments }}</span>
+        </div>
+        <div class="kpi-card">
+            <span class="kpi-label">Total Stock Added</span>
+            <span class="kpi-val positive">+{{ total_added }}</span>
+        </div>
+        <div class="kpi-card">
+            <span class="kpi-label">Total Stock Deducted</span>
+            <span class="kpi-val negative">-{{ total_deducted }}</span>
+        </div>
+    </div>
+
+    <!-- Stock Adjustment History Card -->
+    <div class="panel-card">
+        <div class="panel-header">
+            <div>
+                <h2 class="panel-title">Adjustment History</h2>
+            </div>
+            <button type="button" class="btn btn-primary" onclick="openAdjustmentModal()">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="12" y1="5" x2="12" y2="19"></line>
+                    <line x1="5" y1="12" x2="19" y2="12"></line>
+                </svg>
+                <span>Add Adjustment</span>
+            </button>
+        </div>
+
+        <form method="GET" action="{% url 'stock_adjustment' %}" class="filter-toolbar">
+            <div class="search-box">
+                <input type="search" name="q" class="form-control"
+                    placeholder="Search product, variant, user, or notes..."
+                    value="{{ search_query|default:'' }}">
+                <button type="submit" class="btn btn-primary" style="padding: 9px 16px;">Search</button>
+                {% if search_query or type_filter != 'all' or reason_filter != 'all' %}
+                <a href="{% url 'stock_adjustment' %}" class="btn btn-outline" style="padding: 9px 14px;">Reset</a>
+                {% endif %}
+            </div>
+
+            <div class="filter-selects">
+                <select name="type" class="filter-select" onchange="this.form.submit()">
+                    <option value="all" {% if type_filter == 'all' %}selected{% endif %}>All Types</option>
+                    {% for val, label in type_choices %}
+                    <option value="{{ val }}" {% if type_filter == val %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+
+                <select name="reason" class="filter-select" onchange="this.form.submit()">
+                    <option value="all" {% if reason_filter == 'all' %}selected{% endif %}>All Reasons</option>
+                    {% for val, label in reason_choices %}
+                    <option value="{{ val }}" {% if reason_filter == val %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+        </form>
+
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th style="min-width: 145px;">Date &amp; Time</th>
+                        <th style="min-width: 240px;">Product &amp; Variant</th>
+                        <th style="min-width: 130px;">Type</th>
+                        <th style="min-width: 170px;">Stock Change</th>
+                        <th style="min-width: 150px;">Reason</th>
+                        <th style="min-width: 110px;">Adjusted By</th>
+                        <th style="min-width: 180px;">Notes</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for adj in adjustments %}
+                    <tr>
+                        <td>
+                            <div style="font-weight: 700; color: var(--text-main);">{{ adj.created_at|date:"M d, Y" }}</div>
+                            <div style="font-size: 0.77rem; color: var(--text-muted);">{{ adj.created_at|date:"h:i A" }}</div>
+                        </td>
+                        <td>
+                            <div style="font-weight: 700; color: var(--text-main);">{{ adj.product.name }}</div>
+                            <div style="font-size: 0.78rem; color: var(--text-muted);">Variant: {{ adj.variant_name }}</div>
+                        </td>
+                        <td>
+                            {% if adj.adjustment_type == 'add' %}
+                            <span class="type-badge type-add">Stock In (+)</span>
+                            {% elif adj.adjustment_type == 'deduct' %}
+                            <span class="type-badge type-deduct">Stock Out (-)</span>
+                            {% else %}
+                            <span class="type-badge type-set">Exact Count (=)</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                                <span class="stock-flow">{{ adj.previous_stock }} &rarr; <strong>{{ adj.new_stock }}</strong></span>
+                                {% if adj.quantity_change > 0 %}
+                                <span class="delta-pill delta-pos">+{{ adj.quantity_change }}</span>
+                                {% elif 0 > adj.quantity_change %}
+                                <span class="delta-pill delta-neg">{{ adj.quantity_change }}</span>
+                                {% else %}
+                                <span class="delta-pill delta-zero">0</span>
+                                {% endif %}
+                            </div>
+                        </td>
+                        <td>
+                            <span class="reason-pill">{{ adj.get_reason_display }}</span>
+                        </td>
+                        <td>
+                            <span style="font-weight: 600; color: var(--text-secondary);">{{ adj.adjusted_by|default:"admin" }}</span>
+                        </td>
+                        <td class="notes-cell">
+                            {{ adj.notes|default:"--" }}
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="7" style="text-align: center; color: var(--text-muted); padding: 44px 16px;">
+                            <div style="font-size: 1.05rem; font-weight: 700; color: var(--text-main); margin-bottom: 4px;">No stock adjustments recorded yet</div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {% if page_obj.paginator.count > 0 %}
+        <div class="pagination-wrap">
+            <div class="pagination-info">
+                Showing <strong>{{ page_obj.start_index }}</strong> to <strong>{{ page_obj.end_index }}</strong> of <strong>{{ page_obj.paginator.count }}</strong> records
+            </div>
+            <div class="pagination-bar">
+                {% if page_obj.has_previous %}
+                <a href="?type={{ type_filter }}&amp;reason={{ reason_filter }}&amp;q={{ search_query|default:'' }}&amp;page={{ page_obj.previous_page_number }}" class="page-link">&laquo; Prev</a>
+                {% else %}
+                <span class="page-link disabled">&laquo; Prev</span>
+                {% endif %}
+
+                {% for num in page_obj.paginator.page_range %}
+                <a href="?type={{ type_filter }}&amp;reason={{ reason_filter }}&amp;q={{ search_query|default:'' }}&amp;page={{ num }}" class="page-link {% if page_obj.number == num %}active{% endif %}">{{ num }}</a>
+                {% endfor %}
+
+                {% if page_obj.has_next %}
+                <a href="?type={{ type_filter }}&amp;reason={{ reason_filter }}&amp;q={{ search_query|default:'' }}&amp;page={{ page_obj.next_page_number }}" class="page-link">Next &raquo;</a>
+                {% else %}
+                <span class="page-link disabled">Next &raquo;</span>
+                {% endif %}
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- ================= RECORD STOCK ADJUSTMENT MODAL ================= -->
+<div class="sa-modal-overlay" id="stockAdjustmentModal" role="dialog" aria-modal="true" aria-labelledby="saModalTitle">
+    <div class="sa-modal-card">
+        <div class="sa-modal-header">
+            <h2 class="panel-title" id="saModalTitle">Record Stock Adjustment</h2>
+            <button type="button" class="sa-modal-close" onclick="closeAdjustmentModal()" aria-label="Close modal">&times;</button>
+        </div>
+
+        <form method="POST" action="{% url 'stock_adjustment' %}" id="stockAdjustmentForm" novalidate>
+            {% csrf_token %}
+            <div class="sa-form-grid">
+                <!-- Product Hybrid Search + Dropdown -->
+                <div class="form-group">
+                    <label for="saProductSearch" class="form-label">Product</label>
+                    <div class="hybrid-combo" id="productCombo">
+                        <input type="hidden" id="saProductValue" name="product_id" value="">
+                        <div class="hybrid-combo-control">
+                            <span class="hybrid-combo-search-icon" aria-hidden="true">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                    <circle cx="11" cy="11" r="8"></circle>
+                                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                                </svg>
+                            </span>
+                            <input type="text" id="saProductSearch" class="hybrid-combo-input"
+                                placeholder="Search or select product..." autocomplete="off">
+                            <div class="hybrid-combo-actions">
+                                <button type="button" class="hybrid-combo-clear" id="saProductClear" title="Clear product">&times;</button>
+                                <button type="button" class="hybrid-combo-toggle" id="saProductToggle" tabindex="-1" aria-label="Toggle product list">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                        <polyline points="6 9 12 15 18 9"></polyline>
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="hybrid-combo-menu" id="saProductMenu"></div>
+                    </div>
+                </div>
+
+                <!-- Variant Hybrid Search + Dropdown -->
+                <div class="form-group">
+                    <label for="saVariantSearch" class="form-label">Variant</label>
+                    <div class="hybrid-combo" id="variantCombo">
+                        <input type="hidden" id="saVariantValue" name="variant_id" value="">
+                        <div class="hybrid-combo-control">
+                            <span class="hybrid-combo-search-icon" aria-hidden="true">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                    <circle cx="11" cy="11" r="8"></circle>
+                                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                                </svg>
+                            </span>
+                            <input type="text" id="saVariantSearch" class="hybrid-combo-input"
+                                placeholder="Select product first..." autocomplete="off" disabled>
+                            <div class="hybrid-combo-actions">
+                                <button type="button" class="hybrid-combo-clear" id="saVariantClear" title="Clear variant">&times;</button>
+                                <button type="button" class="hybrid-combo-toggle" id="saVariantToggle" tabindex="-1" aria-label="Toggle variant list" disabled>
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                        <polyline points="6 9 12 15 18 9"></polyline>
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="hybrid-combo-menu" id="saVariantMenu"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Hidden backend fields computed from Up / Number / Down stepper -->
+            <input type="hidden" id="saTypeValue" name="adjustment_type" value="set">
+            <input type="hidden" id="saQtyHidden" name="quantity" value="">
+
+            <!-- Up / Number / Down Stock Control + Reason & Notes -->
+            <div class="sa-adjust-row">
+                <div class="form-group">
+                    <label for="saStockStepperInput" class="form-label">Adjust Stock</label>
+                    <div class="stepper-box">
+                        <button type="button" class="stepper-btn stepper-up" id="saStepUpBtn" aria-label="Increase stock" title="Increase stock (+1)" disabled>
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+                                <polyline points="18 15 12 9 6 15"></polyline>
+                            </svg>
+                        </button>
+                        <div class="stepper-number-wrap">
+                            <input type="number" id="saStockStepperInput" class="stepper-number-input"
+                                min="0" step="1" placeholder="--" disabled>
+                            <span class="stepper-unit-label">New Stock (pcs)</span>
+                        </div>
+                        <button type="button" class="stepper-btn stepper-down" id="saStepDownBtn" aria-label="Decrease stock" title="Decrease stock (-1)" disabled>
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+                                <polyline points="6 9 12 15 18 9"></polyline>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="sa-meta-stack">
+                    <!-- Reason Hybrid Search + Dropdown -->
+                    <div class="form-group">
+                        <label for="saReasonSearch" class="form-label">Reason</label>
+                        <div class="hybrid-combo" id="reasonCombo">
+                            <input type="hidden" id="saReasonValue" name="reason" value="restock">
+                            <div class="hybrid-combo-control">
+                                <input type="text" id="saReasonSearch" class="hybrid-combo-input no-left-icon"
+                                    placeholder="Search or select reason..." value="Restock / Delivery" autocomplete="off">
+                                <div class="hybrid-combo-actions">
+                                    <button type="button" class="hybrid-combo-toggle" id="saReasonToggle" tabindex="-1" aria-label="Toggle reason list">
+                                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                            <polyline points="6 9 12 15 18 9"></polyline>
+                                        </svg>
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="hybrid-combo-menu" id="saReasonMenu"></div>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="saNotesInput" class="form-label">Notes (Optional)</label>
+                        <input type="text" id="saNotesInput" name="notes" class="form-control"
+                            placeholder="Reference #, supplier, or remarks...">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Live Stock Preview -->
+            <div class="preview-bar">
+                <div class="preview-metrics">
+                    <div class="preview-chip">
+                        <span class="preview-chip-label">Current Stock</span>
+                        <span class="preview-chip-val" id="previewCurrent">--</span>
+                    </div>
+                    <span class="preview-arrow">&rarr;</span>
+                    <div class="preview-chip">
+                        <span class="preview-chip-label">New Stock</span>
+                        <span class="preview-chip-val" id="previewNew">--</span>
+                    </div>
+                    <span class="preview-delta-badge" id="previewDelta">Select item to adjust</span>
+                </div>
+            </div>
+
+            <div class="sa-modal-footer">
+                <button type="button" class="btn btn-outline" onclick="closeAdjustmentModal()">Cancel</button>
+                <button type="submit" class="btn btn-primary" id="saSubmitBtn">Save Adjustment</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    (function () {
+        const saWrapper = document.getElementById('saWrapper');
+        let productsData = [];
+        let reasonOptions = [];
+        try {
+            productsData = JSON.parse(saWrapper.getAttribute('data-products') || '[]');
+        } catch (e) {
+            productsData = [];
+        }
+        try {
+            reasonOptions = JSON.parse(saWrapper.getAttribute('data-reasons') || '[]');
+        } catch (e) {
+            reasonOptions = [];
+        }
+
+        const productMap = {};
+        productsData.forEach(function (p) {
+            productMap[String(p.id)] = p;
+        });
+
+        const productOptions = productsData.map(function (p) {
+            const totalStock = (p.has_variants && p.variants.length)
+                ? p.variants.reduce(function (acc, v) { return acc + parseInt(v.stock || 0, 10); }, 0)
+                : parseInt(p.quantity || 0, 10);
+            const variantMeta = (p.variants || []).map(function (v) {
+                return (v.name || '') + ' ' + (v.seller_sku || '');
+            }).join(' ');
+            return {
+                value: String(p.id),
+                label: p.name,
+                sub: p.category + (p.barcode ? ' • ' + p.barcode : ''),
+                badge: totalStock + ' pcs',
+                search: (p.name + ' ' + p.category + ' ' + (p.barcode || '') + ' ' + variantMeta).toLowerCase()
+            };
+        });
+
+        const form = document.getElementById('stockAdjustmentForm');
+        const typeHiddenInput = document.getElementById('saTypeValue');
+        const qtyHiddenInput = document.getElementById('saQtyHidden');
+        const stepperInput = document.getElementById('saStockStepperInput');
+        const stepUpBtn = document.getElementById('saStepUpBtn');
+        const stepDownBtn = document.getElementById('saStepDownBtn');
+        const previewCurrent = document.getElementById('previewCurrent');
+        const previewNew = document.getElementById('previewNew');
+        const previewDelta = document.getElementById('previewDelta');
+        const submitBtn = document.getElementById('saSubmitBtn');
+
+        const allCombos = [];
+
+        function escapeHtml(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function createHybridCombo(cfg) {
+            const root = document.getElementById(cfg.rootId);
+            const hiddenInput = document.getElementById(cfg.valueId);
+            const textInput = document.getElementById(cfg.inputId);
+            const menuEl = document.getElementById(cfg.menuId);
+            const toggleBtn = document.getElementById(cfg.toggleId);
+            const clearBtn = cfg.clearId ? document.getElementById(cfg.clearId) : null;
+
+            let items = cfg.items || [];
+            let filtered = items.slice();
+            let highlightedIdx = -1;
+            let selectedLabel = textInput.value || '';
+
+            function updateClearBtn() {
+                if (!clearBtn) return;
+                if (hiddenInput.value && !textInput.disabled) {
+                    clearBtn.classList.add('visible');
+                } else {
+                    clearBtn.classList.remove('visible');
+                }
+            }
+
+            function renderMenu(queryText) {
+                const q = (queryText || '').trim().toLowerCase();
+                filtered = q
+                    ? items.filter(function (it) {
+                        return (it.search || it.label.toLowerCase()).indexOf(q) !== -1;
+                    })
+                    : items.slice();
+
+                menuEl.innerHTML = '';
+                highlightedIdx = filtered.length ? 0 : -1;
+
+                if (!filtered.length) {
+                    const emptyDiv = document.createElement('div');
+                    emptyDiv.className = 'hybrid-combo-empty';
+                    emptyDiv.textContent = 'No matching options found';
+                    menuEl.appendChild(emptyDiv);
+                    return;
+                }
+
+                filtered.forEach(function (it, idx) {
+                    const row = document.createElement('div');
+                    row.className = 'hybrid-combo-option';
+                    if (String(hiddenInput.value) === String(it.value)) {
+                        row.classList.add('selected');
+                    }
+                    if (idx === highlightedIdx) {
+                        row.classList.add('highlighted');
+                    }
+
+                    let inner = '<div class="hybrid-opt-main"><span class="hybrid-opt-title">' + escapeHtml(it.label) + '</span>';
+                    if (it.sub) {
+                        inner += '<span class="hybrid-opt-sub">' + escapeHtml(it.sub) + '</span>';
+                    }
+                    inner += '</div>';
+                    if (it.badge) {
+                        inner += '<span class="hybrid-opt-badge">' + escapeHtml(it.badge) + '</span>';
+                    }
+                    row.innerHTML = inner;
+
+                    row.addEventListener('mousedown', function (e) {
+                        e.preventDefault();
+                        selectItem(it, true);
+                    });
+
+                    menuEl.appendChild(row);
+                });
+            }
+
+            function refreshHighlight() {
+                const rows = menuEl.querySelectorAll('.hybrid-combo-option');
+                rows.forEach(function (r, idx) {
+                    r.classList.toggle('highlighted', idx === highlightedIdx);
+                    if (idx === highlightedIdx) {
+                        r.scrollIntoView({ block: 'nearest' });
+                    }
+                });
+            }
+
+            function open(showAll) {
+                if (textInput.disabled) return;
+                allCombos.forEach(function (c) {
+                    if (c !== api) c.close(false);
+                });
+                root.classList.add('open');
+                renderMenu(showAll ? '' : textInput.value);
+            }
+
+            function close(restoreSelected) {
+                if (!root.classList.contains('open')) return;
+                root.classList.remove('open');
+                if (restoreSelected && cfg.revertOnBlur) {
+                    textInput.value = selectedLabel;
+                }
+            }
+
+            function selectItem(it, triggerCallback) {
+                if (!it) {
+                    hiddenInput.value = '';
+                    selectedLabel = '';
+                    textInput.value = '';
+                } else {
+                    hiddenInput.value = String(it.value);
+                    selectedLabel = it.label;
+                    textInput.value = it.label;
+                }
+                textInput.classList.remove('is-invalid');
+                updateClearBtn();
+                close(false);
+                if (triggerCallback && cfg.onChange) {
+                    cfg.onChange(it);
+                }
+            }
+
+            textInput.addEventListener('focus', function () {
+                if (textInput.disabled) return;
+                textInput.select();
+                open(true);
+            });
+
+            textInput.addEventListener('input', function () {
+                if (textInput.disabled) return;
+                if (cfg.clearValueOnType) {
+                    hiddenInput.value = '';
+                    selectedLabel = '';
+                    updateClearBtn();
+                    if (cfg.onClear) cfg.onClear();
+                }
+                root.classList.add('open');
+                renderMenu(textInput.value);
+            });
+
+            textInput.addEventListener('keydown', function (e) {
+                if (textInput.disabled) return;
+                if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    if (!root.classList.contains('open')) {
+                        open(true);
+                    } else if (filtered.length) {
+                        highlightedIdx = (highlightedIdx + 1) % filtered.length;
+                        refreshHighlight();
+                    }
+                } else if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    if (root.classList.contains('open') && filtered.length) {
+                        highlightedIdx = (highlightedIdx - 1 + filtered.length) % filtered.length;
+                        refreshHighlight();
+                    }
+                } else if (e.key === 'Enter') {
+                    if (root.classList.contains('open') && filtered.length) {
+                        e.preventDefault();
+                        const pick = filtered[highlightedIdx >= 0 ? highlightedIdx : 0];
+                        selectItem(pick, true);
+                    }
+                } else if (e.key === 'Escape') {
+                    if (root.classList.contains('open')) {
+                        e.stopPropagation();
+                        close(true);
+                    }
+                }
+            });
+
+            textInput.addEventListener('blur', function () {
+                setTimeout(function () {
+                    close(true);
+                }, 120);
+            });
+
+            if (toggleBtn) {
+                toggleBtn.addEventListener('mousedown', function (e) {
+                    e.preventDefault();
+                    if (textInput.disabled) return;
+                    if (root.classList.contains('open')) {
+                        close(true);
+                    } else {
+                        textInput.focus();
+                        open(true);
+                    }
+                });
+            }
+
+            if (clearBtn) {
+                clearBtn.addEventListener('mousedown', function (e) {
+                    e.preventDefault();
+                    selectItem(null, true);
+                    textInput.focus();
+                    open(true);
+                });
+            }
+
+            const api = {
+                open: open,
+                close: close,
+                isOpen: function () { return root.classList.contains('open'); },
+                getValue: function () { return hiddenInput.value; },
+                setItems: function (newItems) {
+                    items = newItems || [];
+                    filtered = items.slice();
+                },
+                setValueById: function (val, triggerCallback) {
+                    const found = items.find(function (it) { return String(it.value) === String(val); });
+                    selectItem(found || null, triggerCallback);
+                },
+                setDisabled: function (disabled, displayText, placeholderText) {
+                    textInput.disabled = disabled;
+                    if (toggleBtn) toggleBtn.disabled = disabled;
+                    if (placeholderText !== undefined) textInput.placeholder = placeholderText;
+                    if (displayText !== undefined) {
+                        textInput.value = displayText;
+                        selectedLabel = displayText;
+                    }
+                    if (disabled) {
+                        close(false);
+                        hiddenInput.value = '';
+                    }
+                    updateClearBtn();
+                },
+                markInvalid: function () {
+                    textInput.classList.add('is-invalid');
+                    textInput.focus();
+                    open(true);
+                }
+            };
+
+            updateClearBtn();
+            allCombos.push(api);
+            return api;
+        }
+
+        const productCombo = createHybridCombo({
+            rootId: 'productCombo',
+            valueId: 'saProductValue',
+            inputId: 'saProductSearch',
+            menuId: 'saProductMenu',
+            toggleId: 'saProductToggle',
+            clearId: 'saProductClear',
+            items: productOptions,
+            clearValueOnType: true,
+            revertOnBlur: true,
+            onChange: function (picked) {
+                populateVariants(null);
+            },
+            onClear: function () {
+                populateVariants(null);
+            }
+        });
+
+        const variantCombo = createHybridCombo({
+            rootId: 'variantCombo',
+            valueId: 'saVariantValue',
+            inputId: 'saVariantSearch',
+            menuId: 'saVariantMenu',
+            toggleId: 'saVariantToggle',
+            clearId: 'saVariantClear',
+            items: [],
+            clearValueOnType: true,
+            revertOnBlur: true,
+            onChange: function () {
+                syncStepperFromSelection();
+            },
+            onClear: function () {
+                syncStepperFromSelection();
+            }
+        });
+
+        const reasonCombo = createHybridCombo({
+            rootId: 'reasonCombo',
+            valueId: 'saReasonValue',
+            inputId: 'saReasonSearch',
+            menuId: 'saReasonMenu',
+            toggleId: 'saReasonToggle',
+            items: reasonOptions,
+            clearValueOnType: false,
+            revertOnBlur: true
+        });
+
+        function getCurrentStock() {
+            const p = productMap[productCombo.getValue()];
+            if (!p) return null;
+            if (p.has_variants && p.variants.length) {
+                const vId = variantCombo.getValue();
+                const matched = p.variants.find(function (v) { return String(v.id) === String(vId); });
+                return matched ? parseInt(matched.stock, 10) : null;
+            }
+            return parseInt(p.quantity, 10);
+        }
+
+        function syncStepperFromSelection() {
+            const current = getCurrentStock();
+            if (current === null) {
+                stepperInput.value = '';
+                stepperInput.disabled = true;
+                stepUpBtn.disabled = true;
+                stepDownBtn.disabled = true;
+            } else {
+                stepperInput.disabled = false;
+                stepUpBtn.disabled = false;
+                stepperInput.value = String(current);
+                stepDownBtn.disabled = current <= 0;
+            }
+            updatePreview();
+        }
+
+        function populateVariants(selectVariantId) {
+            const p = productMap[productCombo.getValue()];
+
+            if (!p) {
+                variantCombo.setItems([]);
+                variantCombo.setDisabled(true, '', 'Select product first...');
+                syncStepperFromSelection();
+                return;
+            }
+
+            if (p.has_variants && p.variants.length) {
+                const vItems = p.variants.map(function (v) {
+                    return {
+                        value: String(v.id),
+                        label: v.name,
+                        sub: v.seller_sku ? 'SKU: ' + v.seller_sku : '',
+                        badge: 'Stock: ' + v.stock,
+                        search: ((v.name || '') + ' ' + (v.seller_sku || '')).toLowerCase()
+                    };
+                });
+                variantCombo.setItems(vItems);
+                variantCombo.setDisabled(false, '', 'Search or select variant...');
+                if (selectVariantId) {
+                    variantCombo.setValueById(selectVariantId, false);
+                } else {
+                    variantCombo.setValueById(vItems[0].value, false);
+                }
+            } else {
+                variantCombo.setItems([]);
+                variantCombo.setDisabled(true, 'Standard (Stock: ' + p.quantity + ')', 'Standard');
+            }
+
+            syncStepperFromSelection();
+        }
+
+        function updatePreview() {
+            const current = getCurrentStock();
+            previewDelta.className = 'preview-delta-badge';
+
+            if (current === null) {
+                previewCurrent.textContent = '--';
+                previewNew.textContent = '--';
+                previewDelta.textContent = 'Select item to adjust';
+                typeHiddenInput.value = 'set';
+                qtyHiddenInput.value = '';
+                stepDownBtn.disabled = true;
+                submitBtn.disabled = false;
+                return;
+            }
+
+            previewCurrent.textContent = current + ' pcs';
+            const rawVal = stepperInput.value.trim();
+            if (rawVal === '') {
+                previewNew.textContent = '--';
+                previewDelta.textContent = 'Enter stock count';
+                typeHiddenInput.value = 'set';
+                qtyHiddenInput.value = '';
+                stepDownBtn.disabled = true;
+                submitBtn.disabled = true;
+                return;
+            }
+
+            const nextStock = parseInt(rawVal, 10);
+            if (isNaN(nextStock) || nextStock < 0) {
+                previewNew.textContent = '--';
+                previewDelta.textContent = 'Must be 0 or higher';
+                previewDelta.classList.add('err');
+                typeHiddenInput.value = 'set';
+                qtyHiddenInput.value = '';
+                stepDownBtn.disabled = true;
+                submitBtn.disabled = true;
+                return;
+            }
+
+            stepDownBtn.disabled = nextStock <= 0;
+            const delta = nextStock - current;
+            previewNew.textContent = nextStock + ' pcs';
+
+            if (delta > 0) {
+                typeHiddenInput.value = 'add';
+                qtyHiddenInput.value = String(delta);
+                previewDelta.textContent = '+' + delta + ' pcs (Stock In)';
+                previewDelta.classList.add('pos');
+                submitBtn.disabled = false;
+            } else if (delta < 0) {
+                typeHiddenInput.value = 'deduct';
+                qtyHiddenInput.value = String(Math.abs(delta));
+                previewDelta.textContent = delta + ' pcs (Stock Out)';
+                previewDelta.classList.add('neg');
+                submitBtn.disabled = false;
+            } else {
+                typeHiddenInput.value = 'set';
+                qtyHiddenInput.value = String(nextStock);
+                previewDelta.textContent = 'No change (0)';
+                submitBtn.disabled = false;
+            }
+        }
+
+        stepUpBtn.addEventListener('click', function () {
+            if (stepperInput.disabled) return;
+            const cur = parseInt(stepperInput.value, 10);
+            const base = isNaN(cur) ? (getCurrentStock() || 0) : cur;
+            stepperInput.value = String(Math.max(0, base + 1));
+            updatePreview();
+        });
+
+        stepDownBtn.addEventListener('click', function () {
+            if (stepperInput.disabled) return;
+            const cur = parseInt(stepperInput.value, 10);
+            const base = isNaN(cur) ? (getCurrentStock() || 0) : cur;
+            stepperInput.value = String(Math.max(0, base - 1));
+            updatePreview();
+        });
+
+        stepperInput.addEventListener('input', updatePreview);
+
+        if (form) {
+            form.addEventListener('submit', function (e) {
+                const pId = productCombo.getValue();
+                if (!pId || !productMap[pId]) {
+                    e.preventDefault();
+                    productCombo.markInvalid();
+                    return;
+                }
+                const p = productMap[pId];
+                if (p.has_variants && p.variants.length && !variantCombo.getValue()) {
+                    e.preventDefault();
+                    variantCombo.markInvalid();
+                    return;
+                }
+                const rawVal = stepperInput.value.trim();
+                const parsed = parseInt(rawVal, 10);
+                if (rawVal === '' || isNaN(parsed) || parsed < 0) {
+                    e.preventDefault();
+                    stepperInput.focus();
+                    return;
+                }
+                updatePreview();
+            });
+        }
+
+        syncStepperFromSelection();
+
+        const modal = document.getElementById('stockAdjustmentModal');
+        window.openAdjustmentModal = function () {
+            if (modal) {
+                modal.classList.add('active');
+                setTimeout(function () {
+                    const pSearch = document.getElementById('saProductSearch');
+                    if (pSearch) pSearch.focus();
+                }, 60);
+            }
+        };
+        window.closeAdjustmentModal = function () {
+            allCombos.forEach(function (c) { c.close(true); });
+            if (modal) modal.classList.remove('active');
+        };
+        if (modal) {
+            modal.addEventListener('click', function (e) {
+                if (e.target === modal) window.closeAdjustmentModal();
+            });
+            document.addEventListener('keydown', function (e) {
+                if (e.key === 'Escape' && modal.classList.contains('active')) {
+                    const anyOpen = allCombos.some(function (c) { return c.isOpen(); });
+                    if (anyOpen) {
+                        allCombos.forEach(function (c) { c.close(true); });
+                    } else {
+                        window.closeAdjustmentModal();
+                    }
+                }
+            });
+        }
+    })();
+</script>
+{% endblock %}

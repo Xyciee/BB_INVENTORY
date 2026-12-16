@@ -14,7 +14,7 @@
             <input type="file" name="file" accept=".csv, .xlsx, .xls" required style="font-size: 0.95rem;">
         </div>
         <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
-            <a href="{% url 'download_sample_template' %}" style="font-size: 0.9rem; color: #2563eb; font-weight: 600; text-decoration: underline;">⬇ Download Sample CSV</a>
+            <a href="{% url 'download_sample_template' %}" style="font-size: 0.9rem; color: #2563eb; font-weight: 600; text-decoration: underline;">Download Sample CSV</a>
             <div style="display: flex; gap: 10px;">
                 <a href="{% url 'admin:inventory_product_changelist' %}" class="button" style="background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; padding: 8px 16px; border-radius: 6px; text-decoration: none;">Cancel</a>
                 <button type="submit" class="button button-primary" style="background: #2563eb; color: #ffffff; border: none; padding: 8px 18px; border-radius: 6px; font-weight: bold; cursor: pointer;">Upload &amp; Import</button>

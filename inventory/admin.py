@@ -1,24 +1,11 @@
-import os
 import re
 from decimal import Decimal
 import pandas as pd
 from django.contrib import admin, messages
 from django.db import transaction
-from django.db.models import Sum
 from django.shortcuts import render, redirect
 from django.urls import path
-from .models import Product, ProductVariant, Sale, SalesOrder, Category, DeletedProductLog, InventoryHistory
-
-
-@admin.register(Category)
-class CategoryAdmin(admin.ModelAdmin):
-    list_display = ('icon', 'name', 'slug', 'product_count', 'created_at')
-    search_fields = ('name', 'slug')
-    prepopulated_fields = {'slug': ('name',)}
-
-    def product_count(self, obj):
-        return f"{obj.product_count} products"
-    product_count.short_description = "Products"
+from .models import Product, ProductVariant, Sale, SalesOrder, StockAdjustment, AuditLog, UserAccessControl
 from .views import detect_category
 
 
@@ -27,42 +14,36 @@ class ProductVariantInline(admin.TabularInline):
     extra = 1
 
 
+@admin.register(ProductVariant)
+class ProductVariantAdmin(admin.ModelAdmin):
+    list_display = ('name', 'product', 'seller_sku', 'stock')
+    search_fields = ('name', 'seller_sku', 'product__name', 'product__barcode')
+    list_filter = ('product',)
+
+
 @admin.register(Product)
 class ProductAdmin(admin.ModelAdmin):
     change_list_template = "admin/inventory/product/change_list.html"
-    list_display = ('barcode', 'name', 'category', 'price', 'total_stock', 'updated_at')
+    list_display = ('barcode', 'name', 'category', 'has_variants', 'variant', 'price', 'total_stock', 'updated_at')
     search_fields = ('barcode', 'name', 'variant')
-    list_filter = ('category',)
+    list_filter = ('category', 'has_variants')
     inlines = [ProductVariantInline]
 
     def total_stock(self, obj):
         return f"{obj.total_stock} pcs"
     total_stock.short_description = "Stock"
 
-    def _archive_deleted_product(self, obj):
-        sales_agg = obj.sales.aggregate(qty=Sum('quantity_sold'), rev=Sum('total_amount'))
-        DeletedProductLog.objects.create(
-            barcode=obj.barcode,
-            name=obj.name,
-            category=obj.category_display,
-            price=obj.selling_price,
-            last_stock=obj.total_stock,
-            units_sold=sales_agg['qty'] or 0,
-            total_sales=sales_agg['rev'] or Decimal('0.00'),
-        )
-        obj.sales.update(product_name=obj.name, product_barcode=obj.barcode)
-
     def delete_model(self, request, obj):
         with transaction.atomic():
-            self._archive_deleted_product(obj)
             obj.variants.all().delete()
+            obj.sales.all().delete()
             obj.delete()
 
     def delete_queryset(self, request, queryset):
         with transaction.atomic():
             for obj in queryset:
-                self._archive_deleted_product(obj)
                 obj.variants.all().delete()
+                obj.sales.all().delete()
                 obj.delete()
 
     def get_urls(self):
@@ -154,32 +135,31 @@ class ProductAdmin(admin.ModelAdmin):
 
                     if '___' in raw_name:
                         parts = raw_name.split('___', 1)
-                        display_name = f"{parts[0].strip()} - {parts[1].strip()}"
+                        head_name = re.sub(r'\s+', ' ', parts[0]).strip()
+                        variant_name = parts[1].strip()
+                    elif ' - ' in raw_name:
+                        parts = raw_name.split(' - ', 1)
+                        head_name = re.sub(r'\s+', ' ', parts[0]).strip()
                         variant_name = parts[1].strip()
                     else:
-                        display_name = raw_name
+                        head_name = re.sub(r'\s+', ' ', raw_name).strip()
                         variant_name = 'Standard'
 
-                    cat = detect_category(raw_name)
+                    cat = detect_category(head_name)
 
-                    product, created = Product.objects.get_or_create(
-                        barcode=raw_code,
-                        defaults={
-                            'name': display_name,
-                            'category': cat,
-                            'variant': variant_name,
-                            'quantity': stock_val,
-                            'price': price_val,
-                        }
-                    )
-
-                    if created:
+                    product = Product.objects.filter(name__iexact=head_name).first() or Product.objects.filter(barcode=raw_code).first()
+                    if not product:
+                        product = Product.objects.create(
+                            barcode=raw_code,
+                            name=head_name,
+                            category=cat,
+                            variant=variant_name,
+                            quantity=stock_val,
+                            price=price_val,
+                        )
                         created_count += 1
                     else:
-                        product.name = display_name
                         product.category = cat
-                        product.variant = variant_name
-                        product.quantity = stock_val
                         if price_val > 0 and product.price == 0:
                             product.price = price_val
                         product.save()
@@ -188,10 +168,13 @@ class ProductAdmin(admin.ModelAdmin):
                     var_obj, _ = ProductVariant.objects.get_or_create(
                         product=product,
                         name=variant_name,
-                        defaults={'stock': stock_val}
+                        defaults={'stock': stock_val, 'seller_sku': raw_code}
                     )
                     var_obj.stock = stock_val
+                    if not var_obj.seller_sku:
+                        var_obj.seller_sku = raw_code
                     var_obj.save()
+                    product.sync_variants()
 
             self.message_user(
                 request,
@@ -228,8 +211,26 @@ class SaleAdmin(admin.ModelAdmin):
     list_filter = ('sold_at',)
 
 
-@admin.register(InventoryHistory)
-class InventoryHistoryAdmin(admin.ModelAdmin):
-    list_display = ('created_at', 'action', 'barcode', 'product_name', 'quantity_added', 'previous_stock', 'new_stock', 'price')
-    list_filter = ('action', 'created_at')
-    search_fields = ('product_name', 'barcode', 'category', 'notes')
+@admin.register(StockAdjustment)
+class StockAdjustmentAdmin(admin.ModelAdmin):
+    list_display = ('created_at', 'product', 'variant_name', 'adjustment_type', 'previous_stock', 'quantity_change', 'new_stock', 'reason', 'adjusted_by')
+    list_filter = ('adjustment_type', 'reason', 'created_at')
+    search_fields = ('product__name', 'variant_name', 'notes', 'adjusted_by')
+
+
+@admin.register(AuditLog)
+class AuditLogAdmin(admin.ModelAdmin):
+    list_display = ('created_at', 'username', 'module', 'action', 'target_name', 'target_code', 'quantity_change', 'ip_address')
+    list_filter = ('module', 'action', 'created_at')
+    search_fields = ('username', 'target_name', 'target_code', 'details', 'ip_address')
+
+
+@admin.register(UserAccessControl)
+class UserAccessControlAdmin(admin.ModelAdmin):
+    list_display = (
+        'user', 'role', 'can_access_pos', 'can_access_inventory',
+        'can_access_variants', 'can_access_stock_adjustment',
+        'can_access_sales', 'can_access_analytics', 'can_access_audit_logs', 'updated_at'
+    )
+    list_filter = ('role',)
+    search_fields = ('user__username', 'user__email')
