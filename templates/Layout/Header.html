@@ -22,6 +22,7 @@
                     <span>Inventory</span>
                 </a>
                 {% endif %}
+                {% comment %}
                 {% if uac_perms.variants %}
                 <a href="{% url 'variants' %}" class="nav-link {% if current_page == 'variants' %}active{% endif %}"
                     title="Product Variants">
@@ -34,6 +35,7 @@
                     <span>Stock Adjustment</span>
                 </a>
                 {% endif %}
+                {% endcomment %}
                 {% if uac_perms.sales %}
                 <a href="{% url 'sales' %}" class="nav-link {% if current_page == 'sales' %}active{% endif %}"
                     title="Sales Records">
@@ -44,6 +46,12 @@
                 <a href="{% url 'analytics_dashboard' %}"
                     class="nav-link {% if current_page == 'analytics_dashboard' %}active{% endif %}" title="Analytics">
                     <span>Analytics</span>
+                </a>
+                {% endif %}
+                {% if uac_perms.inventory %}
+                <a href="{% url 'archive_page' %}"
+                    class="nav-link {% if current_page == 'archive' %}active{% endif %}" title="Archived Products">
+                    <span>Archived</span>
                 </a>
                 {% endif %}
             </nav>
@@ -94,7 +102,7 @@
     </div>
 
     <!-- Secondary Product Category Filter Navbar (Shown on POS and Inventory) -->
-    {% if current_page != 'sales' and current_page != 'variants' and current_page != 'analytics_dashboard' and current_page != 'stock_adjustment' and current_page != 'audit_logs' and current_page != 'uac' and current_page != 'no_access' %}
+    {% if current_page != 'sales' and current_page != 'variants' and current_page != 'analytics_dashboard' and current_page != 'stock_adjustment' and current_page != 'archive' and current_page != 'audit_logs' and current_page != 'uac' and current_page != 'no_access' %}
     {% with selected_cat=request.GET.category|default:"all" %}
     <div class="filter-navbar">
         <div class="filter-navbar-container">

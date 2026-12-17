@@ -1,0 +1,810 @@
+{% extends 'Layout/Main.html' %}
+
+{% block content %}
+<style>
+    .arch-wrapper {
+        display: flex;
+        flex-direction: column;
+        gap: 24px;
+    }
+
+    .arch-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        flex-wrap: wrap;
+    }
+
+    .arch-header h1 {
+        font-size: 1.65rem;
+        font-weight: 800;
+        letter-spacing: -0.025em;
+        color: var(--text-main);
+    }
+
+    .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        padding: 9px 16px;
+        border-radius: 10px;
+        font-family: var(--font-main);
+        font-size: 0.86rem;
+        font-weight: 700;
+        cursor: pointer;
+        border: 1px solid transparent;
+        text-decoration: none;
+        transition: all 0.16s ease;
+    }
+
+    .btn-primary {
+        background: var(--primary);
+        color: #ffffff;
+    }
+
+    .btn-primary:hover {
+        background: var(--primary-light);
+    }
+
+    .btn-outline {
+        background: #ffffff;
+        color: var(--text-main);
+        border-color: var(--border);
+    }
+
+    .btn-outline:hover {
+        background: #f8fafc;
+        border-color: #cbd5e1;
+    }
+
+    .btn-restore-confirm {
+        background: #059669;
+        color: #ffffff;
+        border-color: #059669;
+    }
+
+    .btn-restore-confirm:hover {
+        background: #047857;
+        border-color: #047857;
+    }
+
+    /* KPI Summary Cards */
+    .kpi-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+        gap: 16px;
+    }
+
+    .kpi-card {
+        background: #ffffff;
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 20px 22px;
+        box-shadow: var(--shadow-xs);
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+    }
+
+    .kpi-label {
+        font-size: 0.75rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.6px;
+        color: var(--text-muted);
+    }
+
+    .kpi-val {
+        font-size: 1.75rem;
+        font-weight: 800;
+        color: var(--text-main);
+        letter-spacing: -0.025em;
+        line-height: 1.15;
+    }
+
+    .kpi-val.amber {
+        color: #d97706;
+    }
+
+    .kpi-val.emerald {
+        color: #059669;
+    }
+
+    /* Main Panel */
+    .panel-card {
+        background: #ffffff;
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 24px 26px;
+        box-shadow: var(--shadow-sm);
+    }
+
+    .panel-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 18px;
+        padding-bottom: 14px;
+        border-bottom: 1px solid #f1f5f9;
+        flex-wrap: wrap;
+    }
+
+    .panel-title {
+        font-size: 1.08rem;
+        font-weight: 800;
+        color: var(--text-main);
+    }
+
+    /* Filter Toolbar */
+    .filter-toolbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin-bottom: 18px;
+    }
+
+    .search-box {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex: 1;
+        min-width: 240px;
+        max-width: 440px;
+    }
+
+    .form-control,
+    .filter-select {
+        padding: 9px 13px;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        background: #ffffff;
+        font-family: var(--font-main);
+        font-size: 0.86rem;
+        color: var(--text-main);
+        outline: none;
+    }
+
+    .form-control {
+        width: 100%;
+    }
+
+    .filter-select {
+        font-weight: 600;
+        cursor: pointer;
+    }
+
+    .form-control:focus,
+    .filter-select:focus {
+        border-color: var(--primary);
+    }
+
+    .filter-selects {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+    }
+
+    /* Table */
+    .table-wrap {
+        width: 100%;
+        overflow-x: auto;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+    }
+
+    table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.87rem;
+    }
+
+    th {
+        background: #f8fafc;
+        color: var(--text-muted);
+        font-size: 0.74rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        text-align: left;
+        padding: 12px 14px;
+        border-bottom: 1px solid var(--border);
+        white-space: nowrap;
+    }
+
+    td {
+        padding: 13px 14px;
+        border-bottom: 1px solid #f1f5f9;
+        vertical-align: middle;
+        color: var(--text-main);
+    }
+
+    tbody tr:last-child td {
+        border-bottom: none;
+    }
+
+    tbody tr:hover td {
+        background: #fbfcfe;
+    }
+
+    .master-code-badge {
+        font-family: var(--font-mono);
+        font-size: 0.8rem;
+        font-weight: 700;
+        color: #1e40af;
+        background: #eff6ff;
+        border: 1px solid #bfdbfe;
+        padding: 3px 9px;
+        border-radius: 6px;
+        display: inline-block;
+        white-space: nowrap;
+    }
+
+    .cat-tag {
+        display: inline-block;
+        font-size: 0.7rem;
+        font-weight: 700;
+        color: var(--text-muted);
+        background: #f1f5f9;
+        padding: 2px 7px;
+        border-radius: 5px;
+        margin-top: 4px;
+        letter-spacing: 0.3px;
+    }
+
+    .status-badge {
+        display: inline-flex;
+        align-items: center;
+        padding: 3px 10px;
+        border-radius: 999px;
+        font-size: 0.74rem;
+        font-weight: 700;
+        white-space: nowrap;
+    }
+
+    .status-archived {
+        background: #fffbeb;
+        color: #b45309;
+        border: 1px solid #fde68a;
+    }
+
+    .status-restored {
+        background: #ecfdf5;
+        color: #047857;
+        border: 1px solid #a7f3d0;
+    }
+
+    .action-btns {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+    }
+
+    .btn-icon-white {
+        width: 34px;
+        height: 34px;
+        padding: 0;
+        border-radius: 8px;
+        background: #ffffff;
+        border: 1px solid var(--border);
+        color: #334155;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: all 0.15s ease;
+    }
+
+    .btn-icon-white:hover {
+        background: #f8fafc;
+        border-color: #cbd5e1;
+        transform: translateY(-1px);
+    }
+
+    .btn-icon-white.btn-icon-view {
+        color: #2563eb;
+    }
+
+    .btn-icon-white.btn-icon-view:hover {
+        border-color: #93c5fd;
+        color: #1d4ed8;
+    }
+
+    .btn-icon-white.btn-icon-restore {
+        color: #059669;
+    }
+
+    .btn-icon-white.btn-icon-restore:hover {
+        border-color: #6ee7b7;
+        color: #047857;
+    }
+
+    /* Pagination */
+    .pagination-wrap {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        margin-top: 20px;
+        flex-wrap: wrap;
+    }
+
+    .pagination-info {
+        font-size: 0.84rem;
+        color: var(--text-muted);
+        font-weight: 600;
+    }
+
+    .pagination-info strong {
+        color: var(--text-main);
+    }
+
+    .pagination-bar {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+    }
+
+    .page-link {
+        padding: 7px 13px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        font-size: 0.83rem;
+        font-weight: 700;
+        color: var(--text-main);
+        text-decoration: none;
+        background: #ffffff;
+        transition: all 0.15s ease;
+    }
+
+    .page-link:hover:not(.disabled):not(.active) {
+        background: #f8fafc;
+        border-color: #cbd5e1;
+    }
+
+    .page-link.active {
+        background: #0f172a;
+        color: #ffffff;
+        border-color: #0f172a;
+    }
+
+    .page-link.disabled {
+        color: #94a3b8;
+        background: #f8fafc;
+        pointer-events: none;
+    }
+
+    /* Modals */
+    .arch-modal-overlay {
+        position: fixed;
+        inset: 0;
+        background: rgba(11, 17, 32, 0.55);
+        backdrop-filter: blur(5px);
+        z-index: 100000;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+    }
+
+    .arch-modal-overlay.active {
+        display: flex;
+    }
+
+    .arch-modal-card {
+        background: #ffffff;
+        border-radius: 16px;
+        max-width: 560px;
+        width: 100%;
+        padding: 26px 28px;
+        box-shadow: 0 24px 48px -12px rgba(15, 23, 42, 0.35);
+        max-height: 90vh;
+        overflow-y: auto;
+        border: 1px solid var(--border);
+    }
+
+    .arch-modal-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding-bottom: 14px;
+        margin-bottom: 18px;
+        border-bottom: 1px solid #f1f5f9;
+    }
+
+    .arch-modal-close {
+        width: 34px;
+        height: 34px;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+        background: #ffffff;
+        color: var(--text-muted);
+        font-size: 1.25rem;
+        line-height: 1;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+    }
+
+    .arch-modal-close:hover {
+        background: #f8fafc;
+        color: var(--text-main);
+    }
+
+    .arch-modal-footer {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 10px;
+        margin-top: 20px;
+        padding-top: 16px;
+        border-top: 1px solid #f1f5f9;
+    }
+
+    .stock-pill {
+        display: inline-block;
+        font-size: 0.73rem;
+        font-weight: 700;
+        padding: 2px 8px;
+        border-radius: 999px;
+    }
+
+    .stock-ok {
+        background: #ecfdf5;
+        color: #059669;
+    }
+
+    .stock-low {
+        background: #fffbeb;
+        color: #d97706;
+    }
+
+    .stock-out {
+        background: #fef2f2;
+        color: #dc2626;
+    }
+</style>
+
+<div class="arch-wrapper">
+    <!-- Page Header -->
+    <div class="arch-header">
+        <h1>Archive</h1>
+        <a href="{% url 'inventory' %}" class="btn btn-outline">
+            <span>Back to Inventory</span>
+        </a>
+    </div>
+
+    <!-- KPI Cards -->
+    <div class="kpi-grid">
+        <div class="kpi-card">
+            <span class="kpi-label">Currently Archived</span>
+            <span class="kpi-val amber">{{ currently_archived_count }}</span>
+        </div>
+        <div class="kpi-card">
+            <span class="kpi-label">Archived Today</span>
+            <span class="kpi-val">{{ archived_today_count }}</span>
+        </div>
+        <div class="kpi-card">
+            <span class="kpi-label">Total Restored</span>
+            <span class="kpi-val emerald">{{ total_restored_count }}</span>
+        </div>
+        <div class="kpi-card">
+            <span class="kpi-label">Archived Stock Units</span>
+            <span class="kpi-val">{{ archived_stock_total }}</span>
+        </div>
+    </div>
+
+    <!-- Archived Data Table Card -->
+    <div class="panel-card">
+        <div class="panel-header">
+            <h2 class="panel-title">Archived Data</h2>
+        </div>
+
+        <form method="GET" action="{% url 'archive_page' %}" class="filter-toolbar">
+            <div class="search-box">
+                <input type="search" name="q" class="form-control"
+                    placeholder="Search archived product, Master Code, variant, or user..."
+                    value="{{ search_query|default:'' }}">
+                <button type="submit" class="btn btn-primary">Search</button>
+                {% if search_query or category_filter != 'all' or status_filter != 'archived' %}
+                <a href="{% url 'archive_page' %}" class="btn btn-outline">Reset</a>
+                {% endif %}
+            </div>
+
+            <div class="filter-selects">
+                <select name="status" class="filter-select" onchange="this.form.submit()">
+                    <option value="archived" {% if status_filter == 'archived' %}selected{% endif %}>Currently Archived</option>
+                    <option value="restored" {% if status_filter == 'restored' %}selected{% endif %}>Restored</option>
+                    <option value="all" {% if status_filter == 'all' %}selected{% endif %}>All Archive History</option>
+                </select>
+
+                <select name="category" class="filter-select" onchange="this.form.submit()">
+                    <option value="all" {% if category_filter == 'all' %}selected{% endif %}>All Categories</option>
+                    {% for val, label in category_choices %}
+                    <option value="{{ val }}" {% if category_filter == val %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+        </form>
+
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th style="min-width: 240px;">Product</th>
+                        <th style="min-width: 150px;">Master Code</th>
+                        <th style="min-width: 110px;">Stock</th>
+                        <th style="min-width: 100px;">Price</th>
+                        <th style="min-width: 175px;">Archived Details</th>
+                        <th style="min-width: 110px;">Status</th>
+                        <th style="min-width: 110px;">Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for rec in records %}
+                    <tr>
+                        <td>
+                            <div style="font-weight: 700; color: var(--text-main);">{{ rec.name }}</div>
+                        </td>
+                        <td>
+                            <span class="master-code-badge">{{ rec.barcode|default:"--" }}</span>
+                        </td>
+                        <td>
+                            <strong>{{ rec.total_stock_at_archive }} pcs</strong>
+                        </td>
+                        <td>
+                            <strong>&#8369;{{ rec.price_at_archive }}</strong>
+                        </td>
+                        <td>
+                            <div style="font-weight: 700; color: var(--text-main);">{{ rec.archived_at|date:"M d, Y" }}</div>
+                            <div style="font-size: 0.77rem; color: var(--text-muted);"></div>
+                            {% if not rec.is_active_archive and rec.restored_at %}
+                            <div style="font-size: 0.74rem; color: #059669; font-weight: 600; margin-top: 2px;"></div>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if rec.is_active_archive %}
+                            <span class="status-badge status-archived">Archived</span>
+                            {% else %}
+                            <span class="status-badge status-restored">Restored</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <div class="action-btns">
+                                <button type="button" class="btn-icon-white btn-icon-view js-view-snap-btn"
+                                    title="View Archived Variants" aria-label="View Archived Variants"
+                                    data-name="{{ rec.name }}"
+                                    data-barcode="{{ rec.barcode|default:'--' }}"
+                                    data-category="{{ rec.category_label }}"
+                                    data-total-stock="{{ rec.total_stock_at_archive }}"
+                                    data-variants="{{ rec.variants_snapshot }}">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                                        <circle cx="12" cy="12" r="3"></circle>
+                                    </svg>
+                                </button>
+                                {% if rec.is_active_archive and rec.product.is_archived %}
+                                <button type="button" class="btn-icon-white btn-icon-restore js-restore-btn"
+                                    title="Restore to Active Inventory" aria-label="Restore to Active Inventory"
+                                    data-url="{% url 'restore_product' rec.product.id %}"
+                                    data-name="{{ rec.name }}"
+                                    data-barcode="{{ rec.barcode|default:'--' }}">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <polyline points="1 4 1 10 7 10"></polyline>
+                                        <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
+                                    </svg>
+                                </button>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="7" style="text-align: center; color: var(--text-muted); padding: 48px 16px;">
+                            <div style="font-size: 1.05rem; font-weight: 700; color: var(--text-main); margin-bottom: 4px;">No archived records found</div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {% if page_obj.paginator.count > 0 %}
+        <div class="pagination-wrap">
+            <div class="pagination-info">
+                Showing <strong>{{ page_obj.start_index }}</strong> to <strong>{{ page_obj.end_index }}</strong> of <strong>{{ page_obj.paginator.count }}</strong> records
+            </div>
+            <div class="pagination-bar">
+                {% if page_obj.has_previous %}
+                <a href="?status={{ status_filter }}&amp;category={{ category_filter }}&amp;q={{ search_query|default:'' }}&amp;page={{ page_obj.previous_page_number }}" class="page-link">&laquo; Prev</a>
+                {% else %}
+                <span class="page-link disabled">&laquo; Prev</span>
+                {% endif %}
+
+                {% for num in page_obj.paginator.page_range %}
+                <a href="?status={{ status_filter }}&amp;category={{ category_filter }}&amp;q={{ search_query|default:'' }}&amp;page={{ num }}" class="page-link {% if page_obj.number == num %}active{% endif %}">{{ num }}</a>
+                {% endfor %}
+
+                {% if page_obj.has_next %}
+                <a href="?status={{ status_filter }}&amp;category={{ category_filter }}&amp;q={{ search_query|default:'' }}&amp;page={{ page_obj.next_page_number }}" class="page-link">Next &raquo;</a>
+                {% else %}
+                <span class="page-link disabled">Next &raquo;</span>
+                {% endif %}
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- ================= VIEW ARCHIVED VARIANTS MODAL ================= -->
+<div class="arch-modal-overlay" id="viewSnapModal" role="dialog" aria-modal="true">
+    <div class="arch-modal-card">
+        <div class="arch-modal-header">
+            <div>
+                <h2 class="panel-title" id="snapProdName">Product Variants</h2>
+                <div style="font-size: 0.8rem; color: var(--text-muted); margin-top: 2px;">
+                    Master Code: <strong id="snapBarcode">--</strong> &bull; <span id="snapCategory">--</span> &bull; Total: <strong id="snapTotalStock">0 pcs</strong>
+                </div>
+            </div>
+            <button type="button" class="arch-modal-close" id="closeSnapModalBtn">&times;</button>
+        </div>
+
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Variant</th>
+                        <th>Seller SKU</th>
+                        <th>Status</th>
+                        <th style="text-align: right;">Stock</th>
+                    </tr>
+                </thead>
+                <tbody id="snapVariantsBody"></tbody>
+            </table>
+        </div>
+
+        <div class="arch-modal-footer">
+            <button type="button" class="btn btn-outline" id="closeSnapFooterBtn">Close</button>
+        </div>
+    </div>
+</div>
+
+<!-- ================= RESTORE CONFIRMATION MODAL ================= -->
+<div class="arch-modal-overlay" id="restoreConfirmModal" role="dialog" aria-modal="true">
+    <div class="arch-modal-card" style="max-width: 440px;">
+        <div class="arch-modal-header">
+            <h2 class="panel-title">Restore Product</h2>
+            <button type="button" class="arch-modal-close" id="closeRestoreModalBtn">&times;</button>
+        </div>
+
+        <p style="font-size: 0.9rem; color: var(--text-secondary); line-height: 1.55;">
+            Restore <strong id="restoreProdName">--</strong> (<span id="restoreProdBarcode" style="font-family: var(--font-mono); font-size: 0.84rem;">--</span>) back to active inventory and POS?
+        </p>
+
+        <form method="POST" id="restoreProductForm" action="">
+            {% csrf_token %}
+            <div class="arch-modal-footer">
+                <button type="button" class="btn btn-outline" id="cancelRestoreBtn">Cancel</button>
+                <button type="submit" class="btn btn-restore-confirm">Confirm Restore</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    (function () {
+        function escapeHtml(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        // View Variants Snapshot Modal
+        const snapModal = document.getElementById('viewSnapModal');
+        const snapProdName = document.getElementById('snapProdName');
+        const snapBarcode = document.getElementById('snapBarcode');
+        const snapCategory = document.getElementById('snapCategory');
+        const snapTotalStock = document.getElementById('snapTotalStock');
+        const snapVariantsBody = document.getElementById('snapVariantsBody');
+
+        function closeSnapModal() {
+            if (snapModal) snapModal.classList.remove('active');
+        }
+
+        document.querySelectorAll('.js-view-snap-btn').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                snapProdName.textContent = btn.getAttribute('data-name') || '--';
+                snapBarcode.textContent = btn.getAttribute('data-barcode') || '--';
+                snapCategory.textContent = btn.getAttribute('data-category') || '--';
+                snapTotalStock.textContent = (btn.getAttribute('data-total-stock') || '0') + ' pcs';
+
+                let variants = [];
+                try {
+                    variants = JSON.parse(btn.getAttribute('data-variants') || '[]');
+                } catch (e) {
+                    variants = [];
+                }
+
+                if (!variants.length) {
+                    snapVariantsBody.innerHTML = '<tr><td colspan="4" style="text-align:center; color:var(--text-muted); padding:20px;">No variants recorded.</td></tr>';
+                } else {
+                    snapVariantsBody.innerHTML = variants.map(function (v) {
+                        const s = parseInt(v.stock, 10) || 0;
+                        let pill = '<span class="stock-pill stock-ok">In Stock</span>';
+                        if (s <= 0) pill = '<span class="stock-pill stock-out">No Stock</span>';
+                        else if (s <= 5) pill = '<span class="stock-pill stock-low">Low Stock</span>';
+                        const sku = v.seller_sku
+                            ? '<span class="master-code-badge" style="font-size:0.74rem; padding:2px 7px;">' + escapeHtml(v.seller_sku) + '</span>'
+                            : '<span style="color:#94a3b8;">--</span>';
+                        return '<tr>' +
+                            '<td><strong>' + escapeHtml(v.name || 'Standard') + '</strong></td>' +
+                            '<td>' + sku + '</td>' +
+                            '<td>' + pill + '</td>' +
+                            '<td style="text-align:right;"><strong>' + s + ' pcs</strong></td>' +
+                            '</tr>';
+                    }).join('');
+                }
+
+                if (snapModal) snapModal.classList.add('active');
+            });
+        });
+
+        const closeSnapBtn = document.getElementById('closeSnapModalBtn');
+        const closeSnapFooterBtn = document.getElementById('closeSnapFooterBtn');
+        if (closeSnapBtn) closeSnapBtn.addEventListener('click', closeSnapModal);
+        if (closeSnapFooterBtn) closeSnapFooterBtn.addEventListener('click', closeSnapModal);
+        if (snapModal) {
+            snapModal.addEventListener('click', function (e) {
+                if (e.target === snapModal) closeSnapModal();
+            });
+        }
+
+        // Restore Confirmation Modal
+        const restoreModal = document.getElementById('restoreConfirmModal');
+        const restoreForm = document.getElementById('restoreProductForm');
+        const restoreProdName = document.getElementById('restoreProdName');
+        const restoreProdBarcode = document.getElementById('restoreProdBarcode');
+
+        function closeRestoreModal() {
+            if (restoreModal) restoreModal.classList.remove('active');
+        }
+
+        document.querySelectorAll('.js-restore-btn').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                if (restoreForm) restoreForm.action = btn.getAttribute('data-url') || '';
+                if (restoreProdName) restoreProdName.textContent = btn.getAttribute('data-name') || '--';
+                if (restoreProdBarcode) restoreProdBarcode.textContent = btn.getAttribute('data-barcode') || '--';
+                if (restoreModal) restoreModal.classList.add('active');
+            });
+        });
+
+        const closeRestoreBtn = document.getElementById('closeRestoreModalBtn');
+        const cancelRestoreBtn = document.getElementById('cancelRestoreBtn');
+        if (closeRestoreBtn) closeRestoreBtn.addEventListener('click', closeRestoreModal);
+        if (cancelRestoreBtn) cancelRestoreBtn.addEventListener('click', closeRestoreModal);
+        if (restoreModal) {
+            restoreModal.addEventListener('click', function (e) {
+                if (e.target === restoreModal) closeRestoreModal();
+            });
+        }
+
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') {
+                closeSnapModal();
+                closeRestoreModal();
+            }
+        });
+    })();
+</script>
+{% endblock %}

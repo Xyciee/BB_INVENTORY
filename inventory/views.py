@@ -16,7 +16,7 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.db.models import Sum, Q, Count
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
-from .models import Product, ProductVariant, Sale, SalesOrder, StockAdjustment, AuditLog, UserAccessControl, get_or_create_uac
+from .models import Product, ProductVariant, Sale, SalesOrder, StockAdjustment, ArchivedProduct, AuditLog, UserAccessControl, get_or_create_uac
 
 
 def uac_required(module_key, is_api=False):
@@ -168,12 +168,14 @@ def detect_category(name):
     return 'lips'
 
 
-def _get_filtered_products(request, per_page=8):
+def _get_filtered_products(request, per_page=8, archived=False):
     selected_category = request.GET.get('category', 'all').strip().lower()
     search_query = request.GET.get('q', '').strip()
     page_number = request.GET.get('page', 1)
 
-    qs = Product.objects.prefetch_related('variants').all()
+    qs = Product.objects.prefetch_related('variants').filter(is_archived=archived)
+    if archived:
+        qs = qs.order_by('-archived_at', 'name')
     if selected_category and selected_category != 'all':
         qs = qs.filter(category=selected_category)
     if search_query:
@@ -317,7 +319,7 @@ def analytics_dashboard_view(request):
         })
 
     # 5. Inventory Health & Low Stock Risk
-    all_products = Product.objects.prefetch_related('variants').all()
+    all_products = Product.objects.prefetch_related('variants').filter(is_archived=False)
     out_of_stock_count = sum(1 for p in all_products if p.total_stock <= 0)
     low_stock_count = sum(1 for p in all_products if 0 < p.total_stock <= 5)
     healthy_stock_count = sum(1 for p in all_products if p.total_stock > 5)
@@ -474,11 +476,22 @@ def inventory_view(request):
         else:
             messages.error(request, error)
 
-    page_obj, filtered_qs, selected_category, search_query = _get_filtered_products(request, per_page=8)
-    total_stock = ProductVariant.objects.filter(product__in=filtered_qs).aggregate(total=Sum('stock'))['total'] or 0
-    total_products_count = filtered_qs.count()
-    low_stock_count = ProductVariant.objects.filter(product__in=filtered_qs, stock__gt=0, stock__lte=5).values('product').distinct().count()
-    out_of_stock_count = ProductVariant.objects.filter(product__in=filtered_qs, stock=0).values('product').distinct().count()
+    view_mode = request.GET.get('view', 'active').strip().lower()
+    if view_mode not in ('active', 'archived'):
+        view_mode = 'active'
+    is_archived_view = (view_mode == 'archived')
+
+    page_obj, filtered_qs, selected_category, search_query = _get_filtered_products(
+        request, per_page=8, archived=is_archived_view
+    )
+    active_qs = Product.objects.filter(is_archived=False)
+    if selected_category and selected_category != 'all':
+        active_qs = active_qs.filter(category=selected_category)
+    total_stock = ProductVariant.objects.filter(product__in=active_qs).aggregate(total=Sum('stock'))['total'] or 0
+    total_products_count = active_qs.count()
+    low_stock_count = ProductVariant.objects.filter(product__in=active_qs, stock__gt=0, stock__lte=5).values('product').distinct().count()
+    out_of_stock_count = ProductVariant.objects.filter(product__in=active_qs, stock=0).values('product').distinct().count()
+    archived_count = Product.objects.filter(is_archived=True).count()
 
     return render(request, 'Pages/Inventory.html', {
         'page_title': 'Inventory',
@@ -487,6 +500,8 @@ def inventory_view(request):
         'page_obj': page_obj,
         'selected_category': selected_category,
         'search_query': search_query,
+        'view_mode': view_mode,
+        'archived_count': archived_count,
         'total_stock': total_stock,
         'total_products_count': total_products_count,
         'low_stock_count': low_stock_count,
@@ -745,7 +760,7 @@ def variants_view(request):
         messages.success(request, f'Variant "{name}" added to "{product.name}" (Stock: {stock_val} pcs).')
         return redirect(request.META.get('HTTP_REFERER', 'variants'))
 
-    products_qs = Product.objects.prefetch_related('variants').all().order_by('name')
+    products_qs = Product.objects.prefetch_related('variants').filter(is_archived=False).order_by('name')
 
     if status_filter == 'enabled':
         products_qs = products_qs.filter(has_variants=True)
@@ -764,10 +779,10 @@ def variants_view(request):
             Q(variants__seller_sku__icontains=search_query)
         ).distinct()
 
-    all_products_for_stats = Product.objects.prefetch_related('variants').all()
+    all_products_for_stats = Product.objects.prefetch_related('variants').filter(is_archived=False)
     total_products_count = all_products_for_stats.count()
     variants_enabled_count = all_products_for_stats.filter(has_variants=True).count()
-    total_variants_count = ProductVariant.objects.count()
+    total_variants_count = ProductVariant.objects.filter(product__is_archived=False).count()
     total_stock_all = sum(p.total_stock for p in all_products_for_stats)
 
     paginator = Paginator(products_qs, 10)
@@ -1149,31 +1164,150 @@ def update_stock(request, pk):
 
 @admin_required
 @transaction.atomic
-def delete_product(request, pk):
+def archive_product(request, pk):
     if request.method == 'POST':
         try:
             product = get_object_or_404(Product, pk=pk)
-            name = product.name
-            barcode = product.barcode
-            cat_disp = product.category_display
-            old_stock = product.total_stock
-            old_price = product.selling_price
-            product.variants.all().delete()
-            product.sales.all().delete()
-            product.delete()
-            record_audit_log(
-                request,
-                module='INVENTORY',
-                action='PRODUCT_DELETE',
-                target_name=name,
-                target_code=barcode,
-                quantity_change=-old_stock if old_stock else 0,
-                details=f'Deleted product "{name}" (Category: {cat_disp}, Price: \u20B1{old_price:.2f}, Last Stock: {old_stock} pcs).',
-            )
-            messages.success(request, f'Product "{name}" deleted successfully.')
+            if not product.is_archived:
+                now_ts = timezone.now()
+                username = request.user.username if request.user.is_authenticated else 'system'
+                name = product.name
+                barcode = product.barcode
+                cat_disp = product.category_display
+                old_stock = product.total_stock
+                old_price = product.selling_price
+                variants_snap = json.dumps([
+                    {
+                        'id': v.id,
+                        'name': v.name,
+                        'seller_sku': v.seller_sku,
+                        'stock': v.stock,
+                    }
+                    for v in product.variants.all()
+                ])
+                product.is_archived = True
+                product.archived_at = now_ts
+                product.archived_by = username
+                product.save(update_fields=['is_archived', 'archived_at', 'archived_by', 'updated_at'])
+
+                ArchivedProduct.objects.create(
+                    product=product,
+                    barcode=barcode,
+                    name=name,
+                    category=product.category,
+                    total_stock_at_archive=old_stock,
+                    price_at_archive=old_price,
+                    variants_snapshot=variants_snap,
+                    archived_by=username,
+                    is_active_archive=True,
+                )
+                record_audit_log(
+                    request,
+                    module='INVENTORY',
+                    action='PRODUCT_DELETE',
+                    target_name=name,
+                    target_code=barcode,
+                    quantity_change=-old_stock if old_stock else 0,
+                    details=f'Archived product "{name}" (Category: {cat_disp}, Price: \u20B1{old_price:.2f}, Last Stock: {old_stock} pcs).',
+                )
+                messages.success(request, f'Product "{name}" moved to archive.')
+            else:
+                messages.info(request, f'Product "{product.name}" is already archived.')
         except Exception as e:
-            messages.error(request, f'Error deleting product: {str(e)}')
+            messages.error(request, f'Error archiving product: {str(e)}')
     return redirect('inventory')
+
+
+@uac_required('inventory')
+@transaction.atomic
+def restore_product(request, pk):
+    if request.method == 'POST':
+        try:
+            product = get_object_or_404(Product, pk=pk)
+            if product.is_archived:
+                now_ts = timezone.now()
+                product.is_archived = False
+                product.archived_at = None
+                product.save(update_fields=['is_archived', 'archived_at', 'updated_at'])
+                ArchivedProduct.objects.filter(product=product, is_active_archive=True).update(
+                    is_active_archive=False,
+                    restored_at=now_ts,
+                )
+                record_audit_log(
+                    request,
+                    module='INVENTORY',
+                    action='PRODUCT_UPDATE',
+                    target_name=product.name,
+                    target_code=product.barcode,
+                    quantity_change=product.total_stock,
+                    details=f'Restored archived product "{product.name}" to active inventory.',
+                )
+                messages.success(request, f'Product "{product.name}" restored to active inventory.')
+        except Exception as e:
+            messages.error(request, f'Error restoring product: {str(e)}')
+    return redirect(request.META.get('HTTP_REFERER') or 'archive_page')
+
+
+@uac_required('inventory')
+def archive_page_view(request):
+    search_query = request.GET.get('q', '').strip()
+    category_filter = request.GET.get('category', 'all').strip().lower()
+    status_filter = request.GET.get('status', 'archived').strip().lower()
+    page_number = request.GET.get('page', 1)
+
+    if status_filter not in ('archived', 'restored', 'all'):
+        status_filter = 'archived'
+
+    qs = ArchivedProduct.objects.select_related('product').all()
+    if status_filter == 'archived':
+        qs = qs.filter(is_active_archive=True)
+    elif status_filter == 'restored':
+        qs = qs.filter(is_active_archive=False)
+
+    if category_filter and category_filter != 'all':
+        qs = qs.filter(category=category_filter)
+
+    if search_query:
+        qs = qs.filter(
+            Q(name__icontains=search_query) |
+            Q(barcode__icontains=search_query) |
+            Q(archived_by__icontains=search_query) |
+            Q(variants_snapshot__icontains=search_query)
+        )
+
+    all_records = ArchivedProduct.objects.all()
+    today = timezone.now().date()
+    currently_archived_count = all_records.filter(is_active_archive=True).count()
+    archived_today_count = all_records.filter(archived_at__date=today).count()
+    total_restored_count = all_records.filter(is_active_archive=False).count()
+    archived_stock_total = all_records.filter(is_active_archive=True).aggregate(
+        total=Sum('total_stock_at_archive')
+    )['total'] or 0
+
+    paginator = Paginator(qs, 10)
+    page_obj = paginator.get_page(page_number)
+
+    cat_map = dict(Product.CATEGORY_CHOICES)
+    for rec in page_obj:
+        rec.category_label = cat_map.get(rec.category, rec.category.upper())
+
+    return render(request, 'Pages/Archive.html', {
+        'page_title': 'Archive',
+        'current_page': 'archive',
+        'records': page_obj,
+        'page_obj': page_obj,
+        'search_query': search_query,
+        'category_filter': category_filter,
+        'status_filter': status_filter,
+        'category_choices': Product.CATEGORY_CHOICES,
+        'currently_archived_count': currently_archived_count,
+        'archived_today_count': archived_today_count,
+        'total_restored_count': total_restored_count,
+        'archived_stock_total': archived_stock_total,
+    })
+
+
+delete_product = archive_product
 
 
 @uac_required('inventory')
@@ -1362,13 +1496,18 @@ def download_sample_template(request):
 @uac_required('pos', is_api=True)
 def barcode_lookup(request, barcode):
     code = barcode.strip()
-    matched_variant_by_sku = ProductVariant.objects.select_related('product').filter(seller_sku__iexact=code).first()
+    matched_variant_by_sku = ProductVariant.objects.select_related('product').filter(
+        seller_sku__iexact=code, product__is_archived=False
+    ).first()
     if matched_variant_by_sku:
         product = matched_variant_by_sku.product
     else:
-        product = Product.objects.filter(barcode__iexact=code).first()
+        product = Product.objects.filter(barcode__iexact=code, is_archived=False).first()
         if not product:
-            product = Product.objects.filter(Q(barcode__icontains=code) | Q(name__icontains=code)).first()
+            product = Product.objects.filter(
+                Q(barcode__icontains=code) | Q(name__icontains=code),
+                is_archived=False
+            ).first()
 
     if product:
         variants = [{'id': v.id, 'name': v.name, 'seller_sku': v.seller_sku, 'stock': v.stock} for v in product.variants.all()]
@@ -1543,7 +1682,7 @@ def stock_adjustment_view(request):
     paginator = Paginator(qs, 12)
     page_obj = paginator.get_page(page_number)
 
-    products_qs = Product.objects.prefetch_related('variants').all()
+    products_qs = Product.objects.prefetch_related('variants').filter(is_archived=False)
     products_payload = []
     for p in products_qs:
         v_list = [

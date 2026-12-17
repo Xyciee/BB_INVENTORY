@@ -5,7 +5,7 @@ from django.contrib import admin, messages
 from django.db import transaction
 from django.shortcuts import render, redirect
 from django.urls import path
-from .models import Product, ProductVariant, Sale, SalesOrder, StockAdjustment, AuditLog, UserAccessControl
+from .models import Product, ProductVariant, Sale, SalesOrder, StockAdjustment, ArchivedProduct, AuditLog, UserAccessControl
 from .views import detect_category
 
 
@@ -24,9 +24,9 @@ class ProductVariantAdmin(admin.ModelAdmin):
 @admin.register(Product)
 class ProductAdmin(admin.ModelAdmin):
     change_list_template = "admin/inventory/product/change_list.html"
-    list_display = ('barcode', 'name', 'category', 'has_variants', 'variant', 'price', 'total_stock', 'updated_at')
+    list_display = ('barcode', 'name', 'category', 'has_variants', 'variant', 'price', 'total_stock', 'is_archived', 'updated_at')
     search_fields = ('barcode', 'name', 'variant')
-    list_filter = ('category', 'has_variants')
+    list_filter = ('category', 'has_variants', 'is_archived')
     inlines = [ProductVariantInline]
 
     def total_stock(self, obj):
@@ -216,6 +216,13 @@ class StockAdjustmentAdmin(admin.ModelAdmin):
     list_display = ('created_at', 'product', 'variant_name', 'adjustment_type', 'previous_stock', 'quantity_change', 'new_stock', 'reason', 'adjusted_by')
     list_filter = ('adjustment_type', 'reason', 'created_at')
     search_fields = ('product__name', 'variant_name', 'notes', 'adjusted_by')
+
+
+@admin.register(ArchivedProduct)
+class ArchivedProductAdmin(admin.ModelAdmin):
+    list_display = ('name', 'barcode', 'category', 'total_stock_at_archive', 'price_at_archive', 'archived_by', 'archived_at', 'is_active_archive', 'restored_at')
+    list_filter = ('is_active_archive', 'category', 'archived_at')
+    search_fields = ('name', 'barcode', 'archived_by')
 
 
 @admin.register(AuditLog)
