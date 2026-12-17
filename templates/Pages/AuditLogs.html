@@ -525,6 +525,206 @@
         opacity: 0.45;
         pointer-events: none;
     }
+
+    /* Action Details Preview & View Button */
+    .details-cell-wrap {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+    }
+
+    .details-snippet {
+        font-size: 0.81rem;
+        color: var(--text-secondary);
+        line-height: 1.4;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+        flex: 1;
+    }
+
+    .btn-view-drawer {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 34px;
+        height: 34px;
+        padding: 0;
+        color: #475569;
+        background: #ffffff;
+        border: 1px solid #cbd5e1;
+        border-radius: 8px;
+        cursor: pointer;
+        flex-shrink: 0;
+        transition: all 0.15s ease;
+    }
+
+    .btn-view-drawer:hover {
+        background: #0f172a;
+        color: #ffffff;
+        border-color: #0f172a;
+    }
+
+    tr.is-drawer-active td {
+        background: #eff6ff !important;
+    }
+
+    /* Right-Side Slide-Over Drawer */
+    .audit-drawer-backdrop {
+        position: fixed;
+        inset: 0;
+        background: rgba(15, 23, 42, 0.35);
+        backdrop-filter: blur(2px);
+        z-index: 9998;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.22s ease;
+    }
+
+    .audit-drawer-backdrop.open {
+        opacity: 1;
+        pointer-events: auto;
+    }
+
+    .audit-side-drawer {
+        position: fixed;
+        top: 0;
+        right: 0;
+        height: 100vh;
+        width: 460px;
+        max-width: 94vw;
+        background: #ffffff;
+        border-left: 1px solid var(--border);
+        box-shadow: -18px 0 42px -12px rgba(15, 23, 42, 0.25);
+        z-index: 9999;
+        display: flex;
+        flex-direction: column;
+        transform: translateX(100%);
+        transition: transform 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .audit-side-drawer.open {
+        transform: translateX(0);
+    }
+
+    .drawer-header {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 20px 22px;
+        border-bottom: 1px solid var(--border);
+        background: #f8fafc;
+    }
+
+    .drawer-header h2 {
+        font-size: 1.08rem;
+        font-weight: 800;
+        color: #0f172a;
+        margin: 0;
+    }
+
+    .drawer-header-sub {
+        font-size: 0.78rem;
+        color: var(--text-muted);
+        margin-top: 3px;
+    }
+
+    .drawer-close-btn {
+        width: 32px;
+        height: 32px;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+        background: #ffffff;
+        color: var(--text-muted);
+        font-size: 1.2rem;
+        line-height: 1;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+    }
+
+    .drawer-close-btn:hover {
+        background: #fee2e2;
+        color: #dc2626;
+        border-color: #fecaca;
+    }
+
+    .drawer-body {
+        padding: 20px 22px;
+        overflow-y: auto;
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+    }
+
+    .drawer-badges-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+    }
+
+    .drawer-meta-grid {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 10px;
+    }
+
+    .drawer-meta-card {
+        background: #f8fafc;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 10px 12px;
+    }
+
+    .drawer-meta-card.full-span {
+        grid-column: 1 / -1;
+    }
+
+    .drawer-meta-label {
+        font-size: 0.69rem;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        color: var(--text-muted);
+        margin-bottom: 4px;
+    }
+
+    .drawer-meta-val {
+        font-size: 0.86rem;
+        font-weight: 700;
+        color: var(--text-main);
+        word-break: break-word;
+    }
+
+    .drawer-details-box {
+        background: #f8fafc;
+        border: 1px solid var(--border);
+        border-left: 3px solid #2563eb;
+        border-radius: 10px;
+        padding: 14px 16px;
+        font-size: 0.86rem;
+        color: #1e293b;
+        line-height: 1.6;
+        white-space: pre-wrap;
+        word-break: break-word;
+    }
+
+    .drawer-footer {
+        padding: 14px 22px;
+        border-top: 1px solid var(--border);
+        background: #f8fafc;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+    }
 </style>
 
 <div class="audit-container">
@@ -591,9 +791,6 @@
                         placeholder="Search by product, SKU, order #, username, details, or IP..."
                         value="{{ search_query|default:'' }}">
                     <button type="submit" class="btn btn-primary btn-sm">Search</button>
-                    {% if search_query or has_date_filter or module_filter != 'ALL' or action_filter != 'ALL' or user_filter != 'all' %}
-                    <a href="{% url 'audit_logs' %}" class="btn btn-outline btn-sm">Clear</a>
-                    {% endif %}
                 </div>
             </div>
 
@@ -707,12 +904,12 @@
                         <th style="min-width: 165px;">Module &amp; Action</th>
                         <th style="min-width: 210px;">Target Item / Ref</th>
                         <th style="text-align: center; min-width: 90px;">Qty</th>
-                        <th style="min-width: 300px;">Activity Details</th>
+                        <th style="text-align: center; min-width: 120px;">Action Details</th>
                     </tr>
                 </thead>
                 <tbody>
                     {% for log in logs %}
-                    <tr>
+                    <tr class="js-audit-row" data-log-id="{{ log.id }}">
                         <td>
                             <div style="font-weight: 700; color: var(--text-main);">{{ log.created_at|date:"M d, Y" }}</div>
                             <div style="font-size: 0.75rem; color: var(--text-muted);">{{ log.created_at|date:"h:i:s A" }}</div>
@@ -756,8 +953,28 @@
                                 <span style="color: var(--text-muted);">—</span>
                             {% endif %}
                         </td>
-                        <td style="font-size: 0.82rem; color: var(--text-secondary); line-height: 1.45;">
-                            {{ log.details|default:"—" }}
+                        <td style="text-align: center;">
+                            <button type="button" class="btn-view-drawer js-view-audit-btn"
+                                title="View Details" aria-label="View Details"
+                                data-id="{{ log.id }}"
+                                data-date="{{ log.created_at|date:'M d, Y' }}"
+                                data-time="{{ log.created_at|date:'h:i:s A' }}"
+                                data-user="{{ log.username }}"
+                                data-ip="{{ log.ip_address|default:'N/A' }}"
+                                data-module="{{ log.get_module_display }}"
+                                data-action="{{ log.get_action_display }}"
+                                data-action-type="{% if log.action == 'PRODUCT_CREATE' or log.action == 'VARIANT_CREATE' or log.action == 'STOCK_ADD' or log.action == 'INVENTORY_IMPORT' %}badge-create{% elif log.action == 'PRODUCT_DELETE' or log.action == 'VARIANT_DELETE' or log.action == 'ORDER_VOID' or log.action == 'STOCK_DEDUCT' or log.action == 'LOGIN_FAILED' %}badge-delete{% elif log.action == 'SALE_CHECKOUT' %}badge-sale{% elif log.module == 'AUTH' %}badge-auth{% else %}badge-update{% endif %}"
+                                data-target="{{ log.target_name|default:'—' }}"
+                                data-code="{{ log.target_code|default:'' }}"
+                                data-qty="{% if log.quantity_change != None %}{{ log.quantity_change }}{% endif %}"
+                                data-details="{{ log.details|default:'No additional details recorded.' }}">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"
+                                    fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                                    stroke-linejoin="round">
+                                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                                    <circle cx="12" cy="12" r="3"></circle>
+                                </svg>
+                            </button>
                         </td>
                     </tr>
                     {% empty %}
@@ -800,6 +1017,58 @@
         {% endif %}
     </div>
 </div>
+
+<!-- ================= RIGHT-SIDE AUDIT DETAILS DRAWER ================= -->
+<div class="audit-drawer-backdrop" id="auditDrawerBackdrop" onclick="closeAuditDrawer()"></div>
+<aside class="audit-side-drawer" id="auditSideDrawer" aria-hidden="true">
+    <div class="drawer-header">
+        <div>
+            <h2 id="drawerTitle">Audit Event #--</h2>
+            <div class="drawer-header-sub" id="drawerTimestamp">--</div>
+        </div>
+        <button type="button" class="drawer-close-btn" onclick="closeAuditDrawer()" aria-label="Close drawer">&times;</button>
+    </div>
+
+    <div class="drawer-body">
+        <div class="drawer-badges-row">
+            <span class="module-pill" id="drawerModule" style="margin: 0; font-size: 0.74rem; padding: 4px 9px;">--</span>
+            <span class="action-badge badge-update" id="drawerAction">--</span>
+        </div>
+
+        <div class="drawer-meta-grid">
+            <div class="drawer-meta-card">
+                <div class="drawer-meta-label">Performed By</div>
+                <div class="drawer-meta-val" id="drawerUser">--</div>
+            </div>
+            <div class="drawer-meta-card">
+                <div class="drawer-meta-label">Device IP Address</div>
+                <div class="drawer-meta-val" id="drawerIp" style="font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.82rem;">--</div>
+            </div>
+            <div class="drawer-meta-card">
+                <div class="drawer-meta-label">Quantity Change</div>
+                <div class="drawer-meta-val" id="drawerQty">--</div>
+            </div>
+            <div class="drawer-meta-card">
+                <div class="drawer-meta-label">Code / SKU / Ref</div>
+                <div class="drawer-meta-val" id="drawerCode" style="font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.82rem;">--</div>
+            </div>
+            <div class="drawer-meta-card full-span">
+                <div class="drawer-meta-label">Target Item / Reference</div>
+                <div class="drawer-meta-val" id="drawerTarget">--</div>
+            </div>
+        </div>
+
+        <div>
+            <div class="drawer-meta-label" style="margin-bottom: 6px;">Full Action Details</div>
+            <div class="drawer-details-box" id="drawerDetails">--</div>
+        </div>
+    </div>
+
+    <div class="drawer-footer">
+        <button type="button" class="btn btn-outline btn-sm" id="copyDrawerBtn" onclick="copyAuditDetails()">📋 Copy Details</button>
+        <button type="button" class="btn btn-primary btn-sm" onclick="closeAuditDrawer()">Close Panel</button>
+    </div>
+</aside>
 
 <script>
     let activeCalMode = '{{ date_mode|default:"all" }}';
@@ -873,6 +1142,104 @@
         const pop = document.getElementById('calPopover');
         if (wrap && pop && !wrap.contains(e.target)) {
             pop.classList.remove('open');
+        }
+    });
+
+    // Right-Side Audit Details Drawer Logic
+    let currentDrawerSummary = '';
+
+    function openAuditDrawer(btn) {
+        const drawer = document.getElementById('auditSideDrawer');
+        const backdrop = document.getElementById('auditDrawerBackdrop');
+        if (!drawer || !backdrop) return;
+
+        const id = btn.getAttribute('data-id') || '--';
+        const dt = btn.getAttribute('data-date') || '';
+        const tm = btn.getAttribute('data-time') || '';
+        const user = btn.getAttribute('data-user') || 'system';
+        const ip = btn.getAttribute('data-ip') || 'N/A';
+        const mod = btn.getAttribute('data-module') || '--';
+        const act = btn.getAttribute('data-action') || '--';
+        const actClass = btn.getAttribute('data-action-type') || 'badge-update';
+        const target = btn.getAttribute('data-target') || '—';
+        const code = btn.getAttribute('data-code') || '—';
+        const qtyRaw = btn.getAttribute('data-qty');
+        const details = btn.getAttribute('data-details') || '—';
+
+        document.getElementById('drawerTitle').textContent = 'Audit Event #' + id;
+        document.getElementById('drawerTimestamp').textContent = dt + ' at ' + tm;
+        document.getElementById('drawerModule').textContent = mod;
+
+        const actionEl = document.getElementById('drawerAction');
+        actionEl.textContent = act;
+        actionEl.className = 'action-badge ' + actClass;
+
+        document.getElementById('drawerUser').textContent = '👤 ' + user;
+        document.getElementById('drawerIp').textContent = ip;
+        document.getElementById('drawerTarget').textContent = target;
+        document.getElementById('drawerCode').textContent = code || '—';
+        document.getElementById('drawerDetails').textContent = details;
+
+        const qtyEl = document.getElementById('drawerQty');
+        if (qtyRaw !== null && qtyRaw !== '') {
+            const qNum = parseInt(qtyRaw, 10);
+            if (qNum > 0) {
+                qtyEl.innerHTML = '<span class="qty-pos">+' + qNum + ' pcs</span>';
+            } else if (qNum < 0) {
+                qtyEl.innerHTML = '<span class="qty-neg">' + qNum + ' pcs</span>';
+            } else {
+                qtyEl.textContent = '0 pcs';
+            }
+        } else {
+            qtyEl.textContent = 'N/A';
+        }
+
+        currentDrawerSummary = '[' + dt + ' ' + tm + '] ' + user + ' (' + ip + ') | ' + mod + ' - ' + act + ' | ' + target + ' | ' + details;
+
+        document.querySelectorAll('.js-audit-row').forEach(function (r) {
+            r.classList.toggle('is-drawer-active', r.getAttribute('data-log-id') === id);
+        });
+
+        drawer.classList.add('open');
+        drawer.setAttribute('aria-hidden', 'false');
+        backdrop.classList.add('open');
+    }
+
+    function closeAuditDrawer() {
+        const drawer = document.getElementById('auditSideDrawer');
+        const backdrop = document.getElementById('auditDrawerBackdrop');
+        if (drawer) {
+            drawer.classList.remove('open');
+            drawer.setAttribute('aria-hidden', 'true');
+        }
+        if (backdrop) backdrop.classList.remove('open');
+        document.querySelectorAll('.js-audit-row.is-drawer-active').forEach(function (r) {
+            r.classList.remove('is-drawer-active');
+        });
+    }
+
+    function copyAuditDetails() {
+        if (!currentDrawerSummary) return;
+        const btn = document.getElementById('copyDrawerBtn');
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(currentDrawerSummary).then(function () {
+                if (btn) {
+                    btn.textContent = '✓ Copied!';
+                    setTimeout(function () { btn.textContent = '📋 Copy Details'; }, 1500);
+                }
+            });
+        }
+    }
+
+    document.querySelectorAll('.js-view-audit-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            openAuditDrawer(btn);
+        });
+    });
+
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') {
+            closeAuditDrawer();
         }
     });
 </script>

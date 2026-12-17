@@ -1917,7 +1917,10 @@ def audit_logs_view(request):
         'today_events': today_events,
         'inventory_add_events': inventory_add_events,
         'active_users_count': active_users_count,
-        'module_choices': AuditLog.MODULE_CHOICES,
+        'module_choices': [
+            (val, lbl) for val, lbl in AuditLog.MODULE_CHOICES
+            if val not in ('VARIANTS', 'STOCK')
+        ],
         'action_choices': AuditLog.ACTION_CHOICES,
         'distinct_usernames': distinct_usernames,
         **ctx,
