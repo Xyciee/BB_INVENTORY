@@ -447,6 +447,27 @@
         </div>
     </div>
 
+    <!-- Admin Void Authorization PIN Card -->
+    <div class="uac-card" style="padding: 18px 24px; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; border-left: 4px solid #2563eb;">
+        <div>
+            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                <h2 style="font-size: 1.05rem; font-weight: 800; color: var(--text-main); margin: 0;">🔐 Admin Void Authorization PIN</h2>
+                {% if current_admin_has_pin %}
+                <span class="pill-badge pill-cashier">PIN Active</span>
+                {% else %}
+                <span class="pill-badge pill-inactive">Not Set Yet</span>
+                {% endif %}
+            </div>
+            <p style="font-size: 0.82rem; color: var(--text-muted); margin: 4px 0 0;">
+                Whenever a Cashier tries to void a transaction, an Admin must enter their 4–8 digit PIN on the Cashier screen to authorize it.
+                ({{ admin_pins_count }} Admin PIN{{ admin_pins_count|pluralize }} configured)
+            </p>
+        </div>
+        <button type="button" class="btn btn-blue" onclick="openVoidPinModal()">
+            <span>{% if current_admin_has_pin %}🔄 Change My Void PIN{% else %}🔑 Set My Void PIN{% endif %}</span>
+        </button>
+    </div>
+
     <!-- Main UAC Management Card -->
     <div class="uac-card">
         <div class="uac-header">
@@ -710,6 +731,34 @@
     </div>
 </div>
 
+<!-- Set Void PIN Modal -->
+<div class="uac-modal-overlay" id="voidPinModal">
+    <div class="uac-modal-dialog" style="max-width: 420px;">
+        <div class="uac-modal-header">
+            <h2>🔐 {% if current_admin_has_pin %}Change{% else %}Set{% endif %} Admin Void PIN</h2>
+            <button type="button" class="btn btn-outline btn-sm" onclick="closeVoidPinModal()">&times;</button>
+        </div>
+        <form method="POST" action="{% url 'uac_set_void_pin' %}">
+            {% csrf_token %}
+            <p style="font-size: 0.84rem; color: var(--text-muted); margin-bottom: 14px; line-height: 1.45;">
+                Create a <strong>4 to 8 digit numeric PIN</strong>. When a Cashier clicks Void on a transaction, you will enter this PIN on their screen to approve the void.
+            </p>
+            <div class="form-group">
+                <label for="voidPinInput">Admin Void PIN (4–8 digits) *</label>
+                <input type="password" id="voidPinInput" name="void_pin" class="form-input" inputmode="numeric" pattern="[0-9]{4,8}" minlength="4" maxlength="8" placeholder="e.g. 1234" required autocomplete="new-password">
+            </div>
+            <div class="form-group">
+                <label for="confirmVoidPinInput">Confirm Void PIN *</label>
+                <input type="password" id="confirmVoidPinInput" name="confirm_void_pin" class="form-input" inputmode="numeric" pattern="[0-9]{4,8}" minlength="4" maxlength="8" placeholder="Re-enter PIN" required autocomplete="new-password">
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline" onclick="closeVoidPinModal()">Cancel</button>
+                <button type="submit" class="btn btn-blue">💾 Save Void PIN</button>
+            </div>
+        </form>
+    </div>
+</div>
+
 <!-- Reset Password Modal -->
 <div class="uac-modal-overlay" id="resetPwModal">
     <div class="uac-modal-dialog" style="max-width: 420px;">
@@ -754,7 +803,16 @@
     function closeResetPwModal() {
         document.getElementById('resetPwModal').classList.remove('active');
     }
-    ['createUserModal', 'resetPwModal'].forEach(function (id) {
+    function openVoidPinModal() {
+        document.getElementById('voidPinInput').value = '';
+        document.getElementById('confirmVoidPinInput').value = '';
+        document.getElementById('voidPinModal').classList.add('active');
+        document.getElementById('voidPinInput').focus();
+    }
+    function closeVoidPinModal() {
+        document.getElementById('voidPinModal').classList.remove('active');
+    }
+    ['createUserModal', 'resetPwModal', 'voidPinModal'].forEach(function (id) {
         const el = document.getElementById(id);
         if (el) {
             el.addEventListener('click', function (e) {

@@ -570,6 +570,46 @@ def void_sales_order(request, order_id):
     if request.method == 'POST':
         order = get_object_or_404(SalesOrder, pk=order_id)
         order_num = order.order_number
+        uac = get_or_create_uac(request.user)
+        authorizing_admin = None
+
+        # If a Cashier initiates a void, require a valid Admin Void PIN
+        if not (uac and uac.is_admin):
+            admin_pin = request.POST.get('admin_pin', '').strip()
+            admin_uacs = list(
+                UserAccessControl.objects.select_related('user')
+                .filter(user__is_active=True)
+                .filter(Q(role='admin') | Q(user__is_superuser=True))
+                .exclude(void_pin_hash='')
+            )
+            if not admin_uacs:
+                messages.error(
+                    request,
+                    'Void blocked: No Admin Void PIN has been configured yet. Please ask an Admin to set a Void PIN in UAC.'
+                )
+                return redirect('sales')
+
+            if not admin_pin:
+                messages.error(request, 'Admin Authorization PIN is required to void a transaction.')
+                return redirect('sales')
+
+            for adm_uac in admin_uacs:
+                if adm_uac.check_void_pin(admin_pin):
+                    authorizing_admin = adm_uac.user
+                    break
+
+            if not authorizing_admin:
+                record_audit_log(
+                    request,
+                    module='SALES',
+                    action='ORDER_VOID',
+                    target_name=f'Order #{order_num}',
+                    target_code=order_num,
+                    details=f'Blocked void attempt for Order #{order_num} by Cashier "{request.user.username}": Invalid Admin Void PIN.',
+                )
+                messages.error(request, 'Invalid Admin PIN. Transaction was not voided.')
+                return redirect('sales')
+
         customer_name = order.customer_name
         total_items = order.total_items
         total_amount = order.total_amount
@@ -590,6 +630,8 @@ def void_sales_order(request, order_id):
                     prod.save()
             order.items.all().delete()
             order.delete()
+
+        auth_note = f' Authorized by Admin "{authorizing_admin.username}".' if authorizing_admin else ''
         record_audit_log(
             request,
             module='SALES',
@@ -597,9 +639,15 @@ def void_sales_order(request, order_id):
             target_name=f'Order #{order_num}',
             target_code=order_num,
             quantity_change=total_items,
-            details=f'Voided Order #{order_num} (Customer: {customer_name}, Payment: {payment_method}, Amount: \u20B1{total_amount:.2f}, Returned {total_items} pcs: {", ".join(voided_items_desc)}).',
+            details=f'Voided Order #{order_num} (Customer: {customer_name}, Payment: {payment_method}, Amount: \u20B1{total_amount:.2f}, Returned {total_items} pcs: {", ".join(voided_items_desc)}).{auth_note}',
         )
-        messages.success(request, f'Order #{order_num} was voided/deleted and inventory stocks were returned.')
+        if authorizing_admin:
+            messages.success(
+                request,
+                f'Order #{order_num} was voided (authorized by Admin "{authorizing_admin.username}") and inventory stocks were returned.'
+            )
+        else:
+            messages.success(request, f'Order #{order_num} was voided/deleted and inventory stocks were returned.')
     return redirect('sales')
 
 
@@ -1818,6 +1866,14 @@ def uac_view(request):
         ('can_access_audit_logs', 'Audit Logs', 'View & export full system activity logs'),
     ]
 
+    current_admin_uac = get_or_create_uac(request.user)
+    admin_pins_count = (
+        UserAccessControl.objects.filter(user__is_active=True)
+        .filter(Q(role='admin') | Q(user__is_superuser=True))
+        .exclude(void_pin_hash='')
+        .count()
+    )
+
     return render(request, 'Pages/UAC.html', {
         'page_title': 'User Access Control',
         'current_page': 'uac',
@@ -1827,7 +1883,39 @@ def uac_view(request):
         'cashier_count': cashier_count,
         'active_count': active_count,
         'module_definitions': module_definitions,
+        'current_admin_has_pin': bool(current_admin_uac and current_admin_uac.has_void_pin),
+        'admin_pins_count': admin_pins_count,
     })
+
+
+@admin_required
+def uac_set_void_pin(request):
+    if request.method == 'POST':
+        pin = request.POST.get('void_pin', '').strip()
+        confirm_pin = request.POST.get('confirm_void_pin', '').strip()
+
+        if not pin.isdigit() or not (4 <= len(pin) <= 8):
+            messages.error(request, 'Void PIN must be 4 to 8 numeric digits (0-9).')
+            return redirect('uac')
+        if pin != confirm_pin:
+            messages.error(request, 'Void PIN and confirmation PIN do not match.')
+            return redirect('uac')
+
+        uac = get_or_create_uac(request.user)
+        had_pin = uac.has_void_pin
+        uac.set_void_pin(pin)
+        uac.save(update_fields=['void_pin_hash', 'updated_at'])
+
+        record_audit_log(
+            request,
+            module='UAC',
+            action='UAC_PERMS_UPDATE',
+            target_name=request.user.username,
+            target_code='VOID_PIN',
+            details=f'Admin "{request.user.username}" {"updated" if had_pin else "created"} their Void Authorization PIN.',
+        )
+        messages.success(request, 'Admin Void Authorization PIN has been saved successfully!')
+    return redirect('uac')
 
 
 @admin_required
