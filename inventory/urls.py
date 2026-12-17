@@ -38,5 +38,6 @@ urlpatterns = [
     path('uac/toggle-active/<int:user_id>/', views.uac_toggle_active, name='uac_toggle_active'),
     path('uac/reset-password/<int:user_id>/', views.uac_reset_password, name='uac_reset_password'),
     path('uac/delete-user/<int:user_id>/', views.uac_delete_user, name='uac_delete_user'),
+    path('uac/set-void-pin/', views.uac_set_void_pin, name='uac_set_void_pin'),
     path('no-access/', views.no_access_view, name='no_access'),
 ]

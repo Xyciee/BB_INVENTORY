@@ -1,5 +1,6 @@
 import json
 from django.conf import settings
+from django.contrib.auth.hashers import make_password, check_password
 from django.db import models
 
 
@@ -311,6 +312,7 @@ class UserAccessControl(models.Model):
     can_access_sales = models.BooleanField(default=False)
     can_access_analytics = models.BooleanField(default=False)
     can_access_audit_logs = models.BooleanField(default=False)
+    void_pin_hash = models.CharField(max_length=128, blank=True, default='')
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
@@ -320,6 +322,18 @@ class UserAccessControl(models.Model):
     @property
     def is_admin(self):
         return self.role == 'admin' or bool(self.user and self.user.is_superuser)
+
+    @property
+    def has_void_pin(self):
+        return bool(self.void_pin_hash)
+
+    def set_void_pin(self, raw_pin):
+        self.void_pin_hash = make_password(str(raw_pin).strip())
+
+    def check_void_pin(self, raw_pin):
+        if not self.void_pin_hash or not raw_pin:
+            return False
+        return check_password(str(raw_pin).strip(), self.void_pin_hash)
 
     def has_module_access(self, module_key):
         if self.is_admin:

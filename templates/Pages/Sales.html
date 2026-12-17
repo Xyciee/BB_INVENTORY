@@ -1034,9 +1034,40 @@
 
         <form method="POST" id="voidOrderForm" action="">
             {% csrf_token %}
+
+            {% if not uac_perms.is_admin %}
+            <div style="background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 12px; padding: 14px; margin-bottom: 16px; text-align: left;">
+                <div style="font-size: 0.78rem; font-weight: 800; color: #0f172a; text-transform: uppercase; letter-spacing: 0.4px; margin-bottom: 4px;">
+                    🔐 Admin PIN Required
+                </div>
+                <div style="font-size: 0.76rem; color: #64748b; margin-bottom: 10px;">
+                    Please ask an Admin to click or enter their Void PIN to authorize this void.
+                </div>
+                <input type="password" name="admin_pin" id="voidAdminPinInput" inputmode="numeric" maxlength="8" required autocomplete="one-time-code"
+                    placeholder="Enter Admin PIN"
+                    style="width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 9px; font-size: 1.15rem; font-weight: 800; text-align: center; letter-spacing: 6px; background: #ffffff; box-sizing: border-box; margin-bottom: 10px;">
+                <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;">
+                    <button type="button" class="btn btn-outline btn-sm" style="font-size: 0.95rem; font-weight: 800; padding: 9px;" onclick="appendVoidPin('1')">1</button>
+                    <button type="button" class="btn btn-outline btn-sm" style="font-size: 0.95rem; font-weight: 800; padding: 9px;" onclick="appendVoidPin('2')">2</button>
+                    <button type="button" class="btn btn-outline btn-sm" style="font-size: 0.95rem; font-weight: 800; padding: 9px;" onclick="appendVoidPin('3')">3</button>
+                    <button type="button" class="btn btn-outline btn-sm" style="font-size: 0.95rem; font-weight: 800; padding: 9px;" onclick="appendVoidPin('4')">4</button>
+                    <button type="button" class="btn btn-outline btn-sm" style="font-size: 0.95rem; font-weight: 800; padding: 9px;" onclick="appendVoidPin('5')">5</button>
+                    <button type="button" class="btn btn-outline btn-sm" style="font-size: 0.95rem; font-weight: 800; padding: 9px;" onclick="appendVoidPin('6')">6</button>
+                    <button type="button" class="btn btn-outline btn-sm" style="font-size: 0.95rem; font-weight: 800; padding: 9px;" onclick="appendVoidPin('7')">7</button>
+                    <button type="button" class="btn btn-outline btn-sm" style="font-size: 0.95rem; font-weight: 800; padding: 9px;" onclick="appendVoidPin('8')">8</button>
+                    <button type="button" class="btn btn-outline btn-sm" style="font-size: 0.95rem; font-weight: 800; padding: 9px;" onclick="appendVoidPin('9')">9</button>
+                    <button type="button" class="btn btn-outline btn-sm" style="font-size: 0.78rem; font-weight: 700; padding: 9px; color: #dc2626;" onclick="clearVoidPin()">Clear</button>
+                    <button type="button" class="btn btn-outline btn-sm" style="font-size: 0.95rem; font-weight: 800; padding: 9px;" onclick="appendVoidPin('0')">0</button>
+                    <button type="button" class="btn btn-outline btn-sm" style="font-size: 0.85rem; font-weight: 700; padding: 9px;" onclick="backspaceVoidPin()">⌫</button>
+                </div>
+            </div>
+            {% endif %}
+
             <div class="void-modal-actions">
                 <button type="button" class="btn btn-outline" onclick="closeVoidModal()">Cancel</button>
-                <button type="submit" class="btn btn-danger-confirm">Confirm &amp; Void Order</button>
+                <button type="submit" class="btn btn-danger-confirm">
+                    {% if not uac_perms.is_admin %}Authorize &amp; Void Order{% else %}Confirm &amp; Void Order{% endif %}
+                </button>
             </div>
         </form>
     </div>
@@ -1080,7 +1111,35 @@
         voidOrderItems.textContent = data.items + ' pcs';
         voidOrderTotal.innerHTML = '&#8369;' + parseFloat(data.total || 0).toFixed(2);
         voidOrderForm.action = '/sales/void/' + data.orderId + '/';
+        const pinInput = document.getElementById('voidAdminPinInput');
+        if (pinInput) {
+            pinInput.value = '';
+        }
         voidOrderModal.classList.add('active');
+        if (pinInput) {
+            setTimeout(function () { pinInput.focus(); }, 60);
+        }
+    }
+
+    function appendVoidPin(digit) {
+        const pinInput = document.getElementById('voidAdminPinInput');
+        if (pinInput && pinInput.value.length < 8) {
+            pinInput.value += digit;
+        }
+    }
+
+    function backspaceVoidPin() {
+        const pinInput = document.getElementById('voidAdminPinInput');
+        if (pinInput && pinInput.value.length > 0) {
+            pinInput.value = pinInput.value.slice(0, -1);
+        }
+    }
+
+    function clearVoidPin() {
+        const pinInput = document.getElementById('voidAdminPinInput');
+        if (pinInput) {
+            pinInput.value = '';
+        }
     }
 
     function closeVoidModal() {
