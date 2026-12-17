@@ -1003,22 +1003,20 @@
                                     </svg>
                                 </button>
                                 {% if uac_perms.is_admin %}
-                                <form method="POST" action="{% url 'delete_product' item.id %}" style="display:inline;">
-                                    {% csrf_token %}
-                                    <button type="submit" class="btn-icon-white btn-icon-delete" title="Delete"
-                                        aria-label="Delete"
-                                        onclick="return confirm('Are you sure you want to permanently delete this product?');">
-                                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"
-                                            viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                                            stroke-linecap="round" stroke-linejoin="round">
-                                            <polyline points="3 6 5 6 21 6"></polyline>
-                                            <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
-                                            <path d="M10 11v6"></path>
-                                            <path d="M14 11v6"></path>
-                                            <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path>
-                                        </svg>
-                                    </button>
-                                </form>
+                                <button type="button" class="btn-icon-white btn-icon-archive js-archive-btn"
+                                    title="Archive" aria-label="Archive"
+                                    data-url="{% url 'archive_product' item.id %}"
+                                    data-name="{{ item.name }}"
+                                    data-barcode="{{ item.barcode|default:'—' }}">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"
+                                        viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                                        stroke-linecap="round" stroke-linejoin="round">
+                                        <polyline points="21 8 21 21 3 21 3 8"></polyline>
+                                        <rect x="1" y="3" width="22" height="5"></rect>
+                                        <line x1="10" y1="12" x2="14" y2="12"></line>
+                                    </svg>
+                                </button>
+                                {% endif %}
                                 {% endif %}
                             </div>
                         </td>

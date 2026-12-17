@@ -1123,14 +1123,15 @@ def archive_product(request, pk):
             if not product.is_archived:
                 now_ts = timezone.now()
                 username = request.user.username if request.user.is_authenticated else 'system'
+                name = product.name
+                barcode = product.barcode
+                cat_disp = product.category_display
+                old_stock = product.total_stock
+                old_price = product.selling_price
                 variants_snap = json.dumps([
                     {
                         'id': v.id,
                         'name': v.name,
-            barcode = product.barcode
-            cat_disp = product.category_display
-            old_stock = product.total_stock
-            old_price = product.selling_price
                         'seller_sku': v.seller_sku,
                         'stock': v.stock,
                     }
@@ -1143,25 +1144,25 @@ def archive_product(request, pk):
 
                 ArchivedProduct.objects.create(
                     product=product,
-                    barcode=product.barcode,
-                    name=product.name,
+                    barcode=barcode,
+                    name=name,
                     category=product.category,
-                    total_stock_at_archive=product.total_stock,
-                    price_at_archive=product.selling_price,
+                    total_stock_at_archive=old_stock,
+                    price_at_archive=old_price,
                     variants_snapshot=variants_snap,
                     archived_by=username,
                     is_active_archive=True,
                 )
                 record_audit_log(
-                request,
-                module='INVENTORY',
-                action='PRODUCT_DELETE',
-                target_name=name,
-                target_code=barcode,
-                quantity_change=-old_stock if old_stock else 0,
-                details=f'Deleted product "{name}" (Category: {cat_disp}, Price: \u20B1{old_price:.2f}, Last Stock: {old_stock} pcs).',
-            )
-            messages.success(request, f'Product "{product.name}" moved to archive.')
+                    request,
+                    module='INVENTORY',
+                    action='PRODUCT_DELETE',
+                    target_name=name,
+                    target_code=barcode,
+                    quantity_change=-old_stock if old_stock else 0,
+                    details=f'Archived product "{name}" (Category: {cat_disp}, Price: \u20B1{old_price:.2f}, Last Stock: {old_stock} pcs).',
+                )
+                messages.success(request, f'Product "{name}" moved to archive.')
             else:
                 messages.info(request, f'Product "{product.name}" is already archived.')
         except Exception as e:
@@ -1169,7 +1170,7 @@ def archive_product(request, pk):
     return redirect('inventory')
 
 
-@login_required
+@uac_required('inventory')
 @transaction.atomic
 def restore_product(request, pk):
     if request.method == 'POST':
@@ -1184,88 +1185,14 @@ def restore_product(request, pk):
                     is_active_archive=False,
                     restored_at=now_ts,
                 )
-                messages.success(request, f'Product "{product.name}" restored to active inventory.')
-        except Exception as e:
-            messages.error(request, f'Error restoring product: {str(e)}')
-    return redirect(request.META.get('HTTP_REFERER') or 'archive_page')
-
-
-@login_required
-def archive_page_view(request):
-    search_query = request.GET.get('q', '').strip()
-    category_filter = request.GET.get('category', 'all').strip().lower()
-    status_filter = request.GET.get('status', 'archived').strip().lower()
-    page_number = request.GET.get('page', 1)
-
-    if status_filter not in ('archived', 'restored', 'all'):
-        status_filter = 'archived'
-
-    qs = ArchivedProduct.objects.select_related('product').all()
-    if status_filter == 'archived':
-        qs = qs.filter(is_active_archive=True)
-    elif status_filter == 'restored':
-        qs = qs.filter(is_active_archive=False)
-
-    if category_filter and category_filter != 'all':
-        qs = qs.filter(category=category_filter)
-
-    if search_query:
-        qs = qs.filter(
-            Q(name__icontains=search_query) |
-            Q(barcode__icontains=search_query) |
-            Q(archived_by__icontains=search_query) |
-            Q(variants_snapshot__icontains=search_query)
-        )
-
-    all_records = ArchivedProduct.objects.all()
-    today = timezone.now().date()
-    currently_archived_count = all_records.filter(is_active_archive=True).count()
-    archived_today_count = all_records.filter(archived_at__date=today).count()
-    total_restored_count = all_records.filter(is_active_archive=False).count()
-    archived_stock_total = all_records.filter(is_active_archive=True).aggregate(
-        total=Sum('total_stock_at_archive')
-    )['total'] or 0
-
-    paginator = Paginator(qs, 10)
-    page_obj = paginator.get_page(page_number)
-
-    cat_map = dict(Product.CATEGORY_CHOICES)
-    for rec in page_obj:
-        rec.category_label = cat_map.get(rec.category, rec.category.upper())
-
-    return render(request, 'Pages/Archive.html', {
-        'page_title': 'Archive',
-        'current_page': 'archive',
-        'records': page_obj,
-        'page_obj': page_obj,
-        'search_query': search_query,
-        'category_filter': category_filter,
-        'status_filter': status_filter,
-        'category_choices': Product.CATEGORY_CHOICES,
-        'currently_archived_count': currently_archived_count,
-        'archived_today_count': archived_today_count,
-        'total_restored_count': total_restored_count,
-        'archived_stock_total': archived_stock_total,
-    })
-
-
-delete_product = archive_product
-
-
-@login_required ('inventory')
-@transaction.atomic
-def restore_product(request, pk):
-    if request.method == 'POST':
-        try:
-            product = get_object_or_404(Product, pk=pk)
-            if product.is_archived:
-                now_ts = timezone.now()
-                product.is_archived = False
-                product.archived_at = None
-                product.save(update_fields=['is_archived', 'archived_at', 'updated_at'])
-                ArchivedProduct.objects.filter(product=product, is_active_archive=True).update(
-                    is_active_archive=False,
-                    restored_at=now_ts,
+                record_audit_log(
+                    request,
+                    module='INVENTORY',
+                    action='PRODUCT_UPDATE',
+                    target_name=product.name,
+                    target_code=product.barcode,
+                    quantity_change=product.total_stock,
+                    details=f'Restored archived product "{product.name}" to active inventory.',
                 )
                 messages.success(request, f'Product "{product.name}" restored to active inventory.')
         except Exception as e:
@@ -1273,7 +1200,7 @@ def restore_product(request, pk):
     return redirect(request.META.get('HTTP_REFERER') or 'archive_page')
 
 
-@login_required
+@uac_required('inventory')
 def archive_page_view(request):
     search_query = request.GET.get('q', '').strip()
     category_filter = request.GET.get('category', 'all').strip().lower()

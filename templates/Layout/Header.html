@@ -21,7 +21,10 @@
                     title="Inventory Database">
                     <span>Inventory</span>
                 </a>
-              <!--   <a href="{% url 'variants' %}" class="nav-link {% if current_page == 'variants' %}active{% endif %}"
+                {% endif %}
+                {% comment %}
+                {% if uac_perms.variants %}
+                <a href="{% url 'variants' %}" class="nav-link {% if current_page == 'variants' %}active{% endif %}"
                     title="Product Variants">
                     <span>Product Variants</span>
                 </a>
@@ -30,7 +33,10 @@
                 <a href="{% url 'stock_adjustment' %}" class="nav-link {% if current_page == 'stock_adjustment' %}active{% endif %}"
                     title="Stock Adjustment">
                     <span>Stock Adjustment</span>
-                </a> -->
+                </a>
+                {% endif %}
+                {% endcomment %}
+                {% if uac_perms.sales %}
                 <a href="{% url 'sales' %}" class="nav-link {% if current_page == 'sales' %}active{% endif %}"
                     title="Sales Records">
                     <span>Transactions</span>
@@ -41,10 +47,13 @@
                     class="nav-link {% if current_page == 'analytics_dashboard' %}active{% endif %}" title="Analytics">
                     <span>Analytics</span>
                 </a>
+                {% endif %}
+                {% if uac_perms.inventory %}
                 <a href="{% url 'archive_page' %}"
                     class="nav-link {% if current_page == 'archive' %}active{% endif %}" title="Archived Products">
                     <span>Archived</span>
                 </a>
+                {% endif %}
             </nav>
 
             <div class="navbar-right-tools">
