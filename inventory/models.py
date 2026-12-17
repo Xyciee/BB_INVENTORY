@@ -22,6 +22,9 @@ class Product(models.Model):
     quantity = models.PositiveIntegerField(default=1)
     price = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     discounted_price = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    is_archived = models.BooleanField(default=False, db_index=True)
+    archived_at = models.DateTimeField(null=True, blank=True)
+    archived_by = models.CharField(max_length=150, blank=True, default='')
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -187,6 +190,27 @@ class StockAdjustment(models.Model):
     def __str__(self):
         sign = '+' if self.quantity_change > 0 else ''
         return f"{self.product.name} ({self.variant_name}): {sign}{self.quantity_change} -> {self.new_stock}"
+
+
+class ArchivedProduct(models.Model):
+    product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name='archive_records')
+    barcode = models.CharField(max_length=100, blank=True, default='')
+    name = models.CharField(max_length=200)
+    category = models.CharField(max_length=50, default='lips')
+    total_stock_at_archive = models.PositiveIntegerField(default=0)
+    price_at_archive = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    variants_snapshot = models.TextField(blank=True, default='[]')
+    archived_by = models.CharField(max_length=150, blank=True, default='')
+    archived_at = models.DateTimeField(auto_now_add=True)
+    restored_at = models.DateTimeField(null=True, blank=True)
+    is_active_archive = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ['-archived_at']
+
+    def __str__(self):
+        status = 'Archived' if self.is_active_archive else 'Restored'
+        return f"{self.name} ({self.barcode}) [{status}]"
 
 
 class AuditLog(models.Model):

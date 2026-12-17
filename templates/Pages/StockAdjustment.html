@@ -52,9 +52,17 @@
         box-shadow: 0 2px 6px rgba(15, 23, 42, 0.18);
     }
 
-    .btn-primary:hover {
+    .btn-primary:hover:not(:disabled) {
         background: var(--primary-light);
         transform: translateY(-1px);
+    }
+
+    .btn-primary:disabled {
+        background: #cbd5e1;
+        color: #64748b;
+        box-shadow: none;
+        cursor: not-allowed;
+        transform: none;
     }
 
     .btn-outline {
@@ -416,115 +424,160 @@
         color: var(--text-muted);
     }
 
-    /* Up / Number / Down Stock Stepper */
-    .sa-adjust-row {
-        display: grid;
-        grid-template-columns: 160px 1fr;
-        gap: 18px;
+    /* Inline Variant Stock Row (matching Variants.html format) */
+    .sa-inline-stock-card {
         margin-top: 16px;
-        align-items: stretch;
-    }
-
-    @media (max-width: 640px) {
-        .sa-adjust-row {
-            grid-template-columns: 1fr;
-        }
-    }
-
-    .stepper-box {
-        display: flex;
-        flex-direction: column;
-        align-items: stretch;
         border: 1px solid var(--border);
         border-radius: 12px;
-        overflow: hidden;
-        background: #ffffff;
-        box-shadow: var(--shadow-xs);
-    }
-
-    .stepper-btn {
-        height: 40px;
-        border: none;
         background: #f8fafc;
-        color: var(--text-main);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        cursor: pointer;
-        transition: all 0.14s ease;
+        overflow-x: auto;
     }
 
-    .stepper-btn:hover:not(:disabled) {
-        background: #e2e8f0;
-    }
-
-    .stepper-btn.stepper-up:hover:not(:disabled) {
-        background: #ecfdf5;
-        color: #047857;
-    }
-
-    .stepper-btn.stepper-down:hover:not(:disabled) {
-        background: #fef2f2;
-        color: #b91c1c;
-    }
-
-    .stepper-btn:disabled {
-        opacity: 0.4;
-        cursor: not-allowed;
-    }
-
-    .stepper-number-wrap {
-        border-top: 1px solid var(--border);
-        border-bottom: 1px solid var(--border);
-        background: #ffffff;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        padding: 8px 10px;
-        flex: 1;
-    }
-
-    .stepper-number-input {
+    .sa-inline-table {
         width: 100%;
-        border: none;
-        outline: none;
+        border-collapse: collapse;
+        font-size: 0.85rem;
+    }
+
+    .sa-inline-table th {
+        text-align: left;
+        padding: 9px 12px;
+        font-size: 0.72rem;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.4px;
+        color: var(--text-muted);
+        background: #f8fafc;
+        border-bottom: 1px solid var(--border);
+    }
+
+    .sa-inline-table td {
+        padding: 12px;
+        background: #ffffff;
+        vertical-align: middle;
+        border-bottom: none;
+    }
+
+    .sku-badge {
+        font-family: var(--font-mono);
+        font-size: 0.76rem;
+        font-weight: 700;
+        color: #1e40af;
+        background: #eff6ff;
+        border: 1px solid #bfdbfe;
+        padding: 3px 8px;
+        border-radius: 5px;
+        display: inline-block;
+        white-space: nowrap;
+    }
+
+    .sku-empty {
+        color: #94a3b8;
+        font-size: 0.78rem;
+        font-style: italic;
+    }
+
+    .stock-pill {
+        display: inline-block;
+        font-size: 0.74rem;
+        font-weight: 700;
+        padding: 3px 9px;
+        border-radius: 999px;
+        white-space: nowrap;
+    }
+
+    .stock-ok {
+        background: #ecfdf5;
+        color: #059669;
+    }
+
+    .stock-low {
+        background: #fffbeb;
+        color: #d97706;
+    }
+
+    .stock-out {
+        background: #fef2f2;
+        color: #dc2626;
+    }
+
+    .stock-controls {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        white-space: nowrap;
+    }
+
+    .btn-xs {
+        padding: 4px 9px;
+        font-size: 0.78rem;
+        border-radius: 6px;
+    }
+
+    .btn-emerald {
+        background: #059669;
+        color: #ffffff;
+        border-color: #059669;
+    }
+
+    .btn-emerald:hover:not(:disabled) {
+        background: #047857;
+        border-color: #047857;
+    }
+
+    .btn-emerald:disabled {
+        background: #e2e8f0;
+        border-color: #e2e8f0;
+        color: #94a3b8;
+        cursor: not-allowed;
+        opacity: 0.85;
+    }
+
+    .stock-input-inline {
+        width: 58px;
+        height: 28px;
+        padding: 2px 6px;
+        border: 1px solid var(--border);
+        border-radius: 6px;
         text-align: center;
         font-family: var(--font-mono);
-        font-size: 1.75rem;
         font-weight: 800;
+        font-size: 0.84rem;
         color: var(--text-main);
-        background: transparent;
+        background: #ffffff;
+        outline: none;
         -moz-appearance: textfield;
         appearance: textfield;
     }
 
-    .stepper-number-input::-webkit-outer-spin-button,
-    .stepper-number-input::-webkit-inner-spin-button {
+    .stock-input-inline:focus {
+        border-color: #2563eb;
+    }
+
+    .stock-input-inline:disabled {
+        background: #f8fafc;
+        color: #94a3b8;
+        cursor: not-allowed;
+    }
+
+    .stock-input-inline::-webkit-outer-spin-button,
+    .stock-input-inline::-webkit-inner-spin-button {
         -webkit-appearance: none;
         appearance: none;
         margin: 0;
     }
 
-    .stepper-number-input:disabled {
-        color: #94a3b8;
-        cursor: not-allowed;
+    .sa-reason-row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 16px;
+        margin-top: 16px;
     }
 
-    .stepper-unit-label {
-        font-size: 0.7rem;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 0.6px;
-        color: var(--text-muted);
-        margin-top: 2px;
-    }
-
-    .sa-meta-stack {
-        display: flex;
-        flex-direction: column;
-        gap: 14px;
-        justify-content: space-between;
+    @media (max-width: 640px) {
+        .sa-reason-row {
+            grid-template-columns: 1fr;
+        }
     }
 
     .sa-modal-header {
@@ -967,19 +1020,12 @@
                     placeholder="Search product, variant, user, or notes..."
                     value="{{ search_query|default:'' }}">
                 <button type="submit" class="btn btn-primary" style="padding: 9px 16px;">Search</button>
-                {% if search_query or type_filter != 'all' or reason_filter != 'all' %}
+                {% if search_query or reason_filter != 'all' %}
                 <a href="{% url 'stock_adjustment' %}" class="btn btn-outline" style="padding: 9px 14px;">Reset</a>
                 {% endif %}
             </div>
 
             <div class="filter-selects">
-                <select name="type" class="filter-select" onchange="this.form.submit()">
-                    <option value="all" {% if type_filter == 'all' %}selected{% endif %}>All Types</option>
-                    {% for val, label in type_choices %}
-                    <option value="{{ val }}" {% if type_filter == val %}selected{% endif %}>{{ label }}</option>
-                    {% endfor %}
-                </select>
-
                 <select name="reason" class="filter-select" onchange="this.form.submit()">
                     <option value="all" {% if reason_filter == 'all' %}selected{% endif %}>All Reasons</option>
                     {% for val, label in reason_choices %}
@@ -995,8 +1041,7 @@
                     <tr>
                         <th style="min-width: 145px;">Date &amp; Time</th>
                         <th style="min-width: 240px;">Product &amp; Variant</th>
-                        <th style="min-width: 130px;">Type</th>
-                        <th style="min-width: 170px;">Stock Change</th>
+                        <th style="min-width: 130px;">Stock Change</th>
                         <th style="min-width: 150px;">Reason</th>
                         <th style="min-width: 110px;">Adjusted By</th>
                         <th style="min-width: 180px;">Notes</th>
@@ -1014,25 +1059,13 @@
                             <div style="font-size: 0.78rem; color: var(--text-muted);">Variant: {{ adj.variant_name }}</div>
                         </td>
                         <td>
-                            {% if adj.adjustment_type == 'add' %}
-                            <span class="type-badge type-add">Stock In (+)</span>
-                            {% elif adj.adjustment_type == 'deduct' %}
-                            <span class="type-badge type-deduct">Stock Out (-)</span>
+                            {% if adj.quantity_change > 0 %}
+                            <span class="delta-pill delta-pos">+{{ adj.quantity_change }}</span>
+                            {% elif 0 > adj.quantity_change %}
+                            <span class="delta-pill delta-neg">{{ adj.quantity_change }}</span>
                             {% else %}
-                            <span class="type-badge type-set">Exact Count (=)</span>
+                            <span class="delta-pill delta-zero">0</span>
                             {% endif %}
-                        </td>
-                        <td>
-                            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                                <span class="stock-flow">{{ adj.previous_stock }} &rarr; <strong>{{ adj.new_stock }}</strong></span>
-                                {% if adj.quantity_change > 0 %}
-                                <span class="delta-pill delta-pos">+{{ adj.quantity_change }}</span>
-                                {% elif 0 > adj.quantity_change %}
-                                <span class="delta-pill delta-neg">{{ adj.quantity_change }}</span>
-                                {% else %}
-                                <span class="delta-pill delta-zero">0</span>
-                                {% endif %}
-                            </div>
                         </td>
                         <td>
                             <span class="reason-pill">{{ adj.get_reason_display }}</span>
@@ -1046,7 +1079,7 @@
                     </tr>
                     {% empty %}
                     <tr>
-                        <td colspan="7" style="text-align: center; color: var(--text-muted); padding: 44px 16px;">
+                        <td colspan="6" style="text-align: center; color: var(--text-muted); padding: 44px 16px;">
                             <div style="font-size: 1.05rem; font-weight: 700; color: var(--text-main); margin-bottom: 4px;">No stock adjustments recorded yet</div>
                         </td>
                     </tr>
@@ -1148,60 +1181,38 @@
                 </div>
             </div>
 
-            <!-- Hidden backend fields computed from Up / Number / Down stepper -->
+            <!-- Hidden backend fields computed from inline stepper -->
             <input type="hidden" id="saTypeValue" name="adjustment_type" value="set">
             <input type="hidden" id="saQtyHidden" name="quantity" value="">
+            <input type="hidden" id="saReasonValue" name="reason" value="restock">
 
-            <!-- Up / Number / Down Stock Control + Reason & Notes -->
-            <div class="sa-adjust-row">
-                <div class="form-group">
-                    <label for="saStockStepperInput" class="form-label">Adjust Stock</label>
-                    <div class="stepper-box">
-                        <button type="button" class="stepper-btn stepper-up" id="saStepUpBtn" aria-label="Increase stock" title="Increase stock (+1)" disabled>
-                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
-                                <polyline points="18 15 12 9 6 15"></polyline>
-                            </svg>
-                        </button>
-                        <div class="stepper-number-wrap">
-                            <input type="number" id="saStockStepperInput" class="stepper-number-input"
-                                min="0" step="1" placeholder="--" disabled>
-                            <span class="stepper-unit-label">New Stock (pcs)</span>
-                        </div>
-                        <button type="button" class="stepper-btn stepper-down" id="saStepDownBtn" aria-label="Decrease stock" title="Decrease stock (-1)" disabled>
-                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
-                                <polyline points="6 9 12 15 18 9"></polyline>
-                            </svg>
-                        </button>
-                    </div>
-                </div>
-
-                <div class="sa-meta-stack">
-                    <!-- Reason Hybrid Search + Dropdown -->
-                    <div class="form-group">
-                        <label for="saReasonSearch" class="form-label">Reason</label>
-                        <div class="hybrid-combo" id="reasonCombo">
-                            <input type="hidden" id="saReasonValue" name="reason" value="restock">
-                            <div class="hybrid-combo-control">
-                                <input type="text" id="saReasonSearch" class="hybrid-combo-input no-left-icon"
-                                    placeholder="Search or select reason..." value="Restock / Delivery" autocomplete="off">
-                                <div class="hybrid-combo-actions">
-                                    <button type="button" class="hybrid-combo-toggle" id="saReasonToggle" tabindex="-1" aria-label="Toggle reason list">
-                                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                                            <polyline points="6 9 12 15 18 9"></polyline>
-                                        </svg>
-                                    </button>
+            <!-- Selected Item Inline Stock Format (Variant | Seller SKU | Status | - [ qty ] + | + Stock) -->
+            <div class="sa-inline-stock-card">
+                <table class="sa-inline-table">
+                    <thead>
+                        <tr>
+                            <th>Variant</th>
+                            <th>Seller SKU</th>
+                            <th>Status</th>
+                            <th>Stock</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td style="font-weight: 700; color: var(--text-main);" id="saRowVariantName">--</td>
+                            <td id="saRowSkuCell"><span class="sku-empty">--</span></td>
+                            <td id="saRowStatusCell"><span class="sku-empty">--</span></td>
+                            <td>
+                                <div class="stock-controls">
+                                    <button type="button" class="btn btn-outline btn-xs" id="saStepDownBtn" title="Decrease 1" disabled>&minus;</button>
+                                    <input type="number" id="saStockStepperInput" class="stock-input-inline"
+                                        min="0" step="1" placeholder="--" disabled>
+                                    <button type="button" class="btn btn-outline btn-xs" id="saStepUpBtn" title="Increase 1" disabled>+</button>
                                 </div>
-                            </div>
-                            <div class="hybrid-combo-menu" id="saReasonMenu"></div>
-                        </div>
-                    </div>
-
-                    <div class="form-group">
-                        <label for="saNotesInput" class="form-label">Notes (Optional)</label>
-                        <input type="text" id="saNotesInput" name="notes" class="form-control"
-                            placeholder="Reference #, supplier, or remarks...">
-                    </div>
-                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
             </div>
 
             <!-- Live Stock Preview -->
@@ -1220,9 +1231,16 @@
                 </div>
             </div>
 
+            <!-- Notes (Last Row) -->
+            <div class="form-group" style="margin-top: 16px;">
+                <label for="saNotesInput" class="form-label">Notes (Optional)</label>
+                <input type="text" id="saNotesInput" name="notes" class="form-control"
+                    placeholder="Reference #, supplier, or remarks...">
+            </div>
+
             <div class="sa-modal-footer">
                 <button type="button" class="btn btn-outline" onclick="closeAdjustmentModal()">Cancel</button>
-                <button type="submit" class="btn btn-primary" id="saSubmitBtn">Save Adjustment</button>
+                <button type="submit" class="btn btn-primary" id="saSubmitBtn" disabled>Confirm</button>
             </div>
         </form>
     </div>
@@ -1232,16 +1250,10 @@
     (function () {
         const saWrapper = document.getElementById('saWrapper');
         let productsData = [];
-        let reasonOptions = [];
         try {
             productsData = JSON.parse(saWrapper.getAttribute('data-products') || '[]');
         } catch (e) {
             productsData = [];
-        }
-        try {
-            reasonOptions = JSON.parse(saWrapper.getAttribute('data-reasons') || '[]');
-        } catch (e) {
-            reasonOptions = [];
         }
 
         const productMap = {};
@@ -1553,40 +1565,70 @@
             }
         });
 
-        const reasonCombo = createHybridCombo({
-            rootId: 'reasonCombo',
-            valueId: 'saReasonValue',
-            inputId: 'saReasonSearch',
-            menuId: 'saReasonMenu',
-            toggleId: 'saReasonToggle',
-            items: reasonOptions,
-            clearValueOnType: false,
-            revertOnBlur: true
-        });
+        const saRowVariantName = document.getElementById('saRowVariantName');
+        const saRowSkuCell = document.getElementById('saRowSkuCell');
+        const saRowStatusCell = document.getElementById('saRowStatusCell');
+        const reasonHiddenInput = document.getElementById('saReasonValue');
 
-        function getCurrentStock() {
+        function getSelectedItemInfo() {
             const p = productMap[productCombo.getValue()];
             if (!p) return null;
             if (p.has_variants && p.variants.length) {
                 const vId = variantCombo.getValue();
                 const matched = p.variants.find(function (v) { return String(v.id) === String(vId); });
-                return matched ? parseInt(matched.stock, 10) : null;
+                if (!matched) return null;
+                return {
+                    name: matched.name,
+                    sku: matched.seller_sku || '',
+                    stock: parseInt(matched.stock, 10)
+                };
             }
-            return parseInt(p.quantity, 10);
+            return {
+                name: 'Standard',
+                sku: p.barcode || '',
+                stock: parseInt(p.quantity, 10)
+            };
+        }
+
+        function getCurrentStock() {
+            const info = getSelectedItemInfo();
+            return info ? info.stock : null;
+        }
+
+        function renderStatusPill(stockVal) {
+            if (stockVal === null || isNaN(stockVal)) {
+                return '<span class="sku-empty">--</span>';
+            }
+            if (stockVal === 0) {
+                return '<span class="stock-pill stock-out">No Stock</span>';
+            }
+            if (stockVal <= 5) {
+                return '<span class="stock-pill stock-low">Low Stock</span>';
+            }
+            return '<span class="stock-pill stock-ok">In Stock</span>';
         }
 
         function syncStepperFromSelection() {
-            const current = getCurrentStock();
-            if (current === null) {
+            const info = getSelectedItemInfo();
+            if (!info) {
+                saRowVariantName.textContent = '--';
+                saRowSkuCell.innerHTML = '<span class="sku-empty">--</span>';
+                saRowStatusCell.innerHTML = '<span class="sku-empty">--</span>';
                 stepperInput.value = '';
                 stepperInput.disabled = true;
                 stepUpBtn.disabled = true;
                 stepDownBtn.disabled = true;
+                submitBtn.disabled = true;
             } else {
+                saRowVariantName.textContent = info.name;
+                saRowSkuCell.innerHTML = info.sku
+                    ? '<span class="sku-badge">' + escapeHtml(info.sku) + '</span>'
+                    : '<span class="sku-empty">No Seller SKU</span>';
+                saRowStatusCell.innerHTML = renderStatusPill(info.stock);
                 stepperInput.disabled = false;
                 stepUpBtn.disabled = false;
-                stepperInput.value = String(current);
-                stepDownBtn.disabled = current <= 0;
+                stepperInput.value = String(info.stock);
+                stepDownBtn.disabled = info.stock <= 0;
             }
             updatePreview();
         }
@@ -1637,7 +1679,7 @@
                 typeHiddenInput.value = 'set';
                 qtyHiddenInput.value = '';
                 stepDownBtn.disabled = true;
-                submitBtn.disabled = false;
+                submitBtn.disabled = true;
                 return;
             }
 
@@ -1666,26 +1708,30 @@
             }
 
             stepDownBtn.disabled = nextStock <= 0;
+            saRowStatusCell.innerHTML = renderStatusPill(nextStock);
             const delta = nextStock - current;
             previewNew.textContent = nextStock + ' pcs';
 
             if (delta > 0) {
                 typeHiddenInput.value = 'add';
                 qtyHiddenInput.value = String(delta);
+                if (reasonHiddenInput) reasonHiddenInput.value = 'restock';
                 previewDelta.textContent = '+' + delta + ' pcs (Stock In)';
                 previewDelta.classList.add('pos');
                 submitBtn.disabled = false;
             } else if (delta < 0) {
                 typeHiddenInput.value = 'deduct';
                 qtyHiddenInput.value = String(Math.abs(delta));
+                if (reasonHiddenInput) reasonHiddenInput.value = 'audit';
                 previewDelta.textContent = delta + ' pcs (Stock Out)';
                 previewDelta.classList.add('neg');
                 submitBtn.disabled = false;
             } else {
                 typeHiddenInput.value = 'set';
                 qtyHiddenInput.value = String(nextStock);
+                if (reasonHiddenInput) reasonHiddenInput.value = 'audit';
                 previewDelta.textContent = 'No change (0)';
-                submitBtn.disabled = false;
+                submitBtn.disabled = true;
             }
         }
 

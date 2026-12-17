@@ -260,6 +260,51 @@
         color: #dc2626;
     }
 
+    .btn-icon-white.btn-icon-archive {
+        color: #d97706;
+    }
+
+    .btn-icon-white.btn-icon-archive:hover {
+        background: #ffffff;
+        border-color: #fcd34d;
+        color: #b45309;
+    }
+
+    .btn-icon-white.btn-icon-restore {
+        color: #059669;
+    }
+
+    .btn-icon-white.btn-icon-restore:hover {
+        background: #ffffff;
+        border-color: #6ee7b7;
+        color: #047857;
+    }
+
+    .archive-count-pill {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 20px;
+        height: 20px;
+        padding: 0 6px;
+        border-radius: 999px;
+        background: #fef3c7;
+        color: #b45309;
+        font-size: 0.72rem;
+        font-weight: 800;
+    }
+
+    .btn-archive-confirm {
+        background: #d97706;
+        color: #ffffff;
+        border-color: #d97706;
+    }
+
+    .btn-archive-confirm:hover {
+        background: #b45309;
+        border-color: #b45309;
+    }
+
     .btn-icon-white.btn-icon-delete:hover {
         background: #ffffff;
         border-color: #fca5a5;
@@ -832,21 +877,39 @@
         <div class="inv-header">
             <div class="inv-title-group">
                 <h1>
-                    <span>Inventory Database</span>
+                    <span>{% if view_mode == 'archived' %}Archived Products{% else %}Inventory Database{% endif %}</span>
                 </h1>
             </div>
             <div class="inv-header-actions">
+                {% if view_mode == 'archived' %}
+                <a href="{% url 'inventory' %}?category={{ selected_category|default:'all' }}" class="btn btn-outline">
+                    <span>Back to Active Inventory</span>
+                </a>
+                {% else %}
+                <a href="{% url 'archive_page' %}" class="btn btn-outline" title="View archived products">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="21 8 21 21 3 21 3 8"></polyline>
+                        <rect x="1" y="3" width="22" height="5"></rect>
+                        <line x1="10" y1="12" x2="14" y2="12"></line>
+                    </svg>
+                    <span>Archived</span>
+                    <span class="archive-count-pill">{{ archived_count|default:"0" }}</span>
+                </a>
                 <button type="button" class="btn btn-primary" id="openAddProductBtn">
                     <span>+ Add Product</span>
                 </button>
                 <button type="button" class="btn btn-blue" onclick="openImportModal()">
                     <span>Import Excel / CSV</span>
                 </button>
+                {% endif %}
             </div>
         </div>
 
         <!-- Search Bar Row -->
         <form method="GET" action="{% url 'inventory' %}" class="search-bar-row">
+            {% if view_mode == 'archived' %}
+            <input type="hidden" name="view" value="archived">
+            {% endif %}
             {% if selected_category and selected_category != 'all' %}
             <input type="hidden" name="category" value="{{ selected_category }}">
             {% endif %}
@@ -855,7 +918,7 @@
                 value="{{ search_query|default:'' }}">
             <button type="submit" class="btn btn-primary">Search</button>
             {% if search_query %}
-            <a href="{% url 'inventory' %}?category={{ selected_category|default:'all' }}"
+            <a href="{% url 'inventory' %}?view={{ view_mode|default:'active' }}&amp;category={{ selected_category|default:'all' }}"
                 class="btn btn-outline">Clear</a>
             {% endif %}
         </form>
@@ -879,6 +942,11 @@
                             <div class="prod-cell">
                                 <div>
                                     <div class="prod-info-name">{{ item.name }}</div>
+                                    {% if view_mode == 'archived' and item.archived_at %}
+                                    <div style="font-size: 0.76rem; color: var(--text-muted); margin-top: 2px;">
+                                        Archived {{ item.archived_at|date:"M d, Y h:i A" }}{% if item.archived_by %} by {{ item.archived_by }}{% endif %}
+                                    </div>
+                                    {% endif %}
                                 </div>
                             </div>
                         </td>
@@ -908,6 +976,20 @@
                                         <circle cx="12" cy="12" r="3"></circle>
                                     </svg>
                                 </button>
+                                {% if view_mode == 'archived' %}
+                                <form method="POST" action="{% url 'restore_product' item.id %}" style="display:inline;">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn-icon-white btn-icon-restore" title="Restore Product"
+                                        aria-label="Restore Product">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"
+                                            viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                                            stroke-linecap="round" stroke-linejoin="round">
+                                            <polyline points="1 4 1 10 7 10"></polyline>
+                                            <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
+                                        </svg>
+                                    </button>
+                                </form>
+                                {% else %}
                                 <button type="button" class="btn-icon-white js-edit-btn" title="Edit" aria-label="Edit"
                                     data-id="{{ item.id }}" data-barcode="{{ item.barcode }}"
                                     data-name="{{ item.name }}" data-category="{{ item.category }}"
@@ -943,12 +1025,11 @@
                     </tr>
                     {% empty %}
                     <tr>
-                        <td colspan="6" style="text-align: center; color: var(--text-muted); padding: 48px 16px;">
+                        <td colspan="5" style="text-align: center; color: var(--text-muted); padding: 48px 16px;">
                             <div
                                 style="font-size: 1.1rem; font-weight: 700; margin-bottom: 6px; color: var(--text-main);">
-                                Walang produkto sa imbentaryo</div>
-                            <p style="font-size: 0.88rem;">Mag-click sa <strong>+ Add Product</strong> o <strong>Import
-                                    Excel / CSV</strong> para magsimula.</p>
+                                {% if view_mode == 'archived' %}No archived products{% else %}No products in inventory{% endif %}</div>
+                            <p style="font-size: 0.88rem;">{% if view_mode == 'archived' %}Archived products will appear here and can be restored anytime.{% else %}Click <strong>+ Add Product</strong> or <strong>Import Excel / CSV</strong> to get started.{% endif %}</p>
                         </td>
                     </tr>
                     {% endfor %}
@@ -960,23 +1041,48 @@
         {% if page_obj.paginator.num_pages > 1 %}
         <div class="pagination-bar">
             {% if page_obj.has_previous %}
-            <a href="?category={{ selected_category|default:'all' }}&amp;q={{ search_query|default:'' }}&amp;page={{ page_obj.previous_page_number }}"
+            <a href="?view={{ view_mode|default:'active' }}&amp;category={{ selected_category|default:'all' }}&amp;q={{ search_query|default:'' }}&amp;page={{ page_obj.previous_page_number }}"
                 class="page-link">&laquo; Prev</a>
             {% endif %}
 
             {% for num in page_obj.paginator.page_range %}
-            <a href="?category={{ selected_category|default:'all' }}&amp;q={{ search_query|default:'' }}&amp;page={{ num }}"
+            <a href="?view={{ view_mode|default:'active' }}&amp;category={{ selected_category|default:'all' }}&amp;q={{ search_query|default:'' }}&amp;page={{ num }}"
                 class="page-link {% if page_obj.number == num %}active{% endif %}">
                 {{ num }}
             </a>
             {% endfor %}
 
             {% if page_obj.has_next %}
-            <a href="?category={{ selected_category|default:'all' }}&amp;q={{ search_query|default:'' }}&amp;page={{ page_obj.next_page_number }}"
+            <a href="?view={{ view_mode|default:'active' }}&amp;category={{ selected_category|default:'all' }}&amp;q={{ search_query|default:'' }}&amp;page={{ page_obj.next_page_number }}"
                 class="page-link">Next &raquo;</a>
             {% endif %}
         </div>
         {% endif %}
+    </div>
+</div>
+
+<!-- ================= ARCHIVE CONFIRMATION MODAL ================= -->
+<div class="modal-overlay" id="archiveConfirmModal" role="dialog" aria-modal="true">
+    <div class="modal-dialog" style="max-width: 440px;">
+        <div class="modal-header">
+            <div>
+                <h2>Archive Product</h2>
+            </div>
+            <button type="button" class="modal-close-btn" id="closeArchiveModalBtn">&times;</button>
+        </div>
+
+        <p style="font-size: 0.9rem; color: var(--text-secondary); line-height: 1.55; margin-bottom: 16px;">
+            Move <strong id="archiveProdName">--</strong> (<span id="archiveProdBarcode" style="font-family: var(--font-mono); font-size: 0.84rem;">--</span>) to the archive?
+            It will be hidden from POS and active inventory, and saved in the archive database so you can restore it anytime.
+        </p>
+
+        <form method="POST" id="archiveProductForm" action="">
+            {% csrf_token %}
+            <div class="modal-footer" style="margin-top: 12px;">
+                <button type="button" class="btn btn-outline" id="cancelArchiveModalBtn">Cancel</button>
+                <button type="submit" class="btn btn-archive-confirm">Confirm Archive</button>
+            </div>
+        </form>
     </div>
 </div>
 
@@ -1440,6 +1546,35 @@
                 openModal();
             });
         });
+
+        // Archive Confirmation Modal
+        const archiveModal = document.getElementById('archiveConfirmModal');
+        const archiveForm = document.getElementById('archiveProductForm');
+        const archiveProdName = document.getElementById('archiveProdName');
+        const archiveProdBarcode = document.getElementById('archiveProdBarcode');
+        const closeArchiveBtn = document.getElementById('closeArchiveModalBtn');
+        const cancelArchiveBtn = document.getElementById('cancelArchiveModalBtn');
+
+        function closeArchiveModal() {
+            if (archiveModal) archiveModal.classList.remove('active');
+        }
+
+        document.querySelectorAll('.js-archive-btn').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                if (archiveForm) archiveForm.action = btn.getAttribute('data-url') || '';
+                if (archiveProdName) archiveProdName.textContent = btn.getAttribute('data-name') || '--';
+                if (archiveProdBarcode) archiveProdBarcode.textContent = btn.getAttribute('data-barcode') || '--';
+                if (archiveModal) archiveModal.classList.add('active');
+            });
+        });
+
+        if (closeArchiveBtn) closeArchiveBtn.addEventListener('click', closeArchiveModal);
+        if (cancelArchiveBtn) cancelArchiveBtn.addEventListener('click', closeArchiveModal);
+        if (archiveModal) {
+            archiveModal.addEventListener('click', function (e) {
+                if (e.target === archiveModal) closeArchiveModal();
+            });
+        }
     });
 </script>
 {% endblock %}
