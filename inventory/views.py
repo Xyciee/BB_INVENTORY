@@ -988,11 +988,24 @@ def checkout_api(request):
 
     out_of_stock_errors = []
     validated_items = []
+    requested_stock_totals = {}
 
     for entry in items:
         product_id = entry.get('id')
         variant_name = (entry.get('variant') or '').strip()
-        qty = max(1, int(entry.get('qty', 1)))
+        req_qty = max(1, int(entry.get('qty', 1)))
+        is_free = bool(entry.get('is_free', False))
+        is_b1t1 = bool(entry.get('b1t1', False))
+
+        if is_free:
+            paid_qty = 0
+            free_qty = req_qty
+            deduct_qty = req_qty
+        else:
+            paid_qty = req_qty
+            free_qty = paid_qty if is_b1t1 else max(0, int(entry.get('free_qty', 0)))
+            deduct_qty = paid_qty + free_qty
+
         product = Product.objects.filter(pk=product_id).first()
         if not product:
             out_of_stock_errors.append(f'Ang item na may ID #{product_id} ay wala na sa inventory.')
@@ -1003,14 +1016,20 @@ def checkout_api(request):
             variant_obj = product.variants.filter(name=variant_name).first() if variant_name else product.variants.first()
         available_stock = variant_obj.stock if variant_obj else product.quantity
 
+        stock_key = (product.id, variant_obj.id if variant_obj else None)
+        requested_stock_totals[stock_key] = requested_stock_totals.get(stock_key, 0) + deduct_qty
+        cumulative_qty = requested_stock_totals[stock_key]
+
         var_label = f" ({variant_name})" if variant_name and variant_name != 'Standard' else ""
 
         if available_stock <= 0:
             out_of_stock_errors.append(f'OUT OF STOCK: Ang "{product.name}{var_label}" ay 0 na ang stock.')
-        elif qty > available_stock:
-            out_of_stock_errors.append(f'Kulang ang stock: Ang "{product.name}{var_label}" ay may {available_stock} pcs na lang (hinihingi: {qty}).')
+        elif cumulative_qty > available_stock:
+            out_of_stock_errors.append(
+                f'Kulang ang stock: Ang "{product.name}{var_label}" ay may {available_stock} pcs na lang (hinihingi: {cumulative_qty} pcs).'
+            )
         else:
-            validated_items.append((product, variant_obj, variant_name, qty))
+            validated_items.append((product, variant_obj, variant_name, paid_qty, free_qty, deduct_qty, is_free))
 
     if out_of_stock_errors:
         return JsonResponse({
@@ -1029,11 +1048,11 @@ def checkout_api(request):
 
         total_order = Decimal('0.00')
         total_items_count = 0
-        for product, variant_obj, variant_name, qty in validated_items:
-            unit_price = product.selling_price
-            line_total = unit_price * qty
+        for product, variant_obj, variant_name, paid_qty, free_qty, deduct_qty, is_free in validated_items:
+            unit_price = Decimal('0.00') if is_free else product.selling_price
+            line_total = Decimal('0.00') if is_free else (unit_price * paid_qty)
             total_order += line_total
-            total_items_count += qty
+            total_items_count += deduct_qty
 
         sales_order = SalesOrder.objects.create(
             order_number=order_number,
@@ -1044,24 +1063,32 @@ def checkout_api(request):
         )
 
         sold_summary = []
-        for product, variant_obj, variant_name, qty in validated_items:
-            unit_price = product.selling_price
-            line_total = unit_price * qty
+        for product, variant_obj, variant_name, paid_qty, free_qty, deduct_qty, is_free in validated_items:
+            unit_price = Decimal('0.00') if is_free else product.selling_price
+            line_total = Decimal('0.00') if is_free else (unit_price * paid_qty)
             Sale.objects.create(
                 order=sales_order,
                 product=product,
                 variant_name=variant_name,
-                quantity_sold=qty,
+                quantity_sold=deduct_qty,
                 unit_price=unit_price,
                 total_amount=line_total,
             )
-            sold_summary.append(f"{product.name} ({variant_name or 'Standard'}) x{qty}")
+            if is_free:
+                promo_note = " [FREE]"
+            elif free_qty > 0:
+                promo_note = f" [B1T1: {paid_qty} paid + {free_qty} free]"
+            else:
+                promo_note = ""
+            sold_summary.append(f"{product.name} ({variant_name or 'Standard'}) x{deduct_qty}{promo_note}")
             if variant_obj:
-                variant_obj.stock = max(0, variant_obj.stock - qty)
+                variant_obj.refresh_from_db()
+                variant_obj.stock = max(0, variant_obj.stock - deduct_qty)
                 variant_obj.save()
                 product.sync_variants()
             else:
-                product.quantity = max(0, product.quantity - qty)
+                product.refresh_from_db()
+                product.quantity = max(0, product.quantity - deduct_qty)
                 product.save()
 
     record_audit_log(

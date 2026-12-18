@@ -334,6 +334,114 @@
         gap: 8px;
     }
 
+    .checkout-header-actions {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+    }
+
+    .free-toggle-wrap {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        cursor: pointer;
+        user-select: none;
+        padding: 3px 8px 3px 9px;
+        border-radius: 999px;
+        border: 1px solid var(--border);
+        background: #f8fafc;
+        transition: all 0.16s ease;
+    }
+
+    .free-toggle-wrap.active {
+        background: #ecfdf5;
+        border-color: #86efac;
+    }
+
+    .free-toggle-label {
+        font-size: 0.76rem;
+        font-weight: 700;
+        color: var(--text-secondary);
+        transition: color 0.16s ease;
+    }
+
+    .free-toggle-wrap.active .free-toggle-label {
+        color: #15803d;
+    }
+
+    .free-toggle-switch {
+        position: relative;
+        width: 34px;
+        height: 18px;
+        border-radius: 999px;
+        border: none;
+        background: #cbd5e1;
+        cursor: pointer;
+        padding: 0;
+        transition: background-color 0.2s ease;
+        flex-shrink: 0;
+    }
+
+    .free-toggle-switch.active {
+        background: #16a34a;
+        box-shadow: 0 2px 6px rgba(22, 163, 74, 0.35);
+    }
+
+    .free-toggle-knob {
+        position: absolute;
+        top: 2px;
+        left: 2px;
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        background: #ffffff;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+        transition: transform 0.2s ease;
+    }
+
+    .free-toggle-switch.active .free-toggle-knob {
+        transform: translateX(16px);
+    }
+
+    .free-scan-banner {
+        display: none;
+        background: #ecfdf5;
+        border: 1.5px solid #34d399;
+        border-radius: 10px;
+        padding: 10px 12px;
+        margin: 10px 0 2px;
+        font-size: 0.78rem;
+        color: #065f46;
+        line-height: 1.45;
+    }
+
+    .free-scan-banner.active {
+        display: block;
+    }
+
+    .free-scan-banner-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        font-weight: 800;
+        margin-bottom: 2px;
+    }
+
+    .free-item-badge {
+        display: inline-block;
+        background: #dcfce7;
+        color: #15803d;
+        border: 1px solid #86efac;
+        font-size: 0.66rem;
+        font-weight: 800;
+        padding: 1px 6px;
+        border-radius: 999px;
+        margin-left: 6px;
+        letter-spacing: 0.4px;
+        vertical-align: middle;
+    }
+
     .clear-cart-btn {
         background: none;
         border: none;
@@ -857,7 +965,27 @@
     <aside class="checkout-panel">
         <div class="checkout-header">
             <span class="checkout-title">Checkout Summary</span>
-            <button type="button" class="clear-cart-btn" id="clearCartBtn">Clear</button>
+            <div class="checkout-header-actions">
+                <div class="free-toggle-wrap" id="freeToggleWrap"
+                    title="Toggle ON so the next scanned or added product is FREE (reduces stock only)">
+                    <span class="free-toggle-label">Free</span>
+                    <button type="button" class="free-toggle-switch" id="freeNextScanBtn"
+                        role="switch" aria-checked="false" aria-label="Toggle Free Next Scan">
+                        <span class="free-toggle-knob"></span>
+                    </button>
+                </div>
+                <button type="button" class="clear-cart-btn" id="clearCartBtn">Clear</button>
+            </div>
+        </div>
+
+        <!-- Active Free Next Scan Indicator Banner -->
+        <div id="freeScanBanner" class="free-scan-banner">
+            <div class="free-scan-banner-top">
+                <span>FREE SCAN ACTIVE</span>
+                <button type="button" class="cashier-alert-close" id="cancelFreeScanBtn"
+                    style="font-size: 1.1rem; color: #065f46;" title="Cancel free scan">&times;</button>
+            </div>
+            <div>Scan (or click + Add on) the next product &mdash; it will be <strong>FREE (&#8369;0.00)</strong> and still deduct stock.</div>
         </div>
 
         <!-- High Visibility Cashier Out-of-Stock Alert Box -->
@@ -948,8 +1076,45 @@
         const itemCountEl = document.getElementById('summaryItemCount');
         const totalAmountEl = document.getElementById('summaryTotalAmount');
         const clearBtn = document.getElementById('clearCartBtn');
+        const freeToggleWrap = document.getElementById('freeToggleWrap');
+        const freeNextScanBtn = document.getElementById('freeNextScanBtn');
+        const freeScanBanner = document.getElementById('freeScanBanner');
+        const cancelFreeScanBtn = document.getElementById('cancelFreeScanBtn');
         const submitBtn = document.getElementById('checkoutSubmitBtn');
         const successMsg = document.getElementById('checkoutSuccessMsg');
+
+        let isNextScanFree = false;
+
+        function setFreeScanMode(active) {
+            isNextScanFree = !!active;
+            if (freeToggleWrap) {
+                freeToggleWrap.classList.toggle('active', isNextScanFree);
+            }
+            if (freeNextScanBtn) {
+                freeNextScanBtn.classList.toggle('active', isNextScanFree);
+                freeNextScanBtn.setAttribute('aria-checked', isNextScanFree ? 'true' : 'false');
+                freeNextScanBtn.blur();
+            }
+            if (freeScanBanner) {
+                freeScanBanner.classList.toggle('active', isNextScanFree);
+            }
+        }
+
+        if (freeToggleWrap) {
+            freeToggleWrap.addEventListener('click', function () {
+                setFreeScanMode(!isNextScanFree);
+                playBeep(true);
+                if (isNextScanFree) {
+                    showScannerToast('FREE mode active: Next scanned product will be FREE (stock deducted).', true);
+                }
+            });
+        }
+
+        if (cancelFreeScanBtn) {
+            cancelFreeScanBtn.addEventListener('click', function () {
+                setFreeScanMode(false);
+            });
+        }
 
         const cashierAlertBox = document.getElementById('cashierAlertBox');
         const cashierAlertTitle = document.getElementById('cashierAlertTitle');
@@ -1063,6 +1228,16 @@
             }, 3200);
         }
 
+        function getUsedStockForVariant(productId, variantName) {
+            let used = 0;
+            cart.forEach(function (c) {
+                if (String(c.id) === String(productId) && String(c.variant || 'Standard') === String(variantName || 'Standard')) {
+                    used += parseInt(c.qty || 0, 10);
+                }
+            });
+            return used;
+        }
+
         function renderCart() {
             if (!cart.length) {
                 itemsContainer.innerHTML = '<div class="checkout-empty">Choose a variant and click "+ Add" on a product card.</div>';
@@ -1073,19 +1248,26 @@
             }
 
             let totalQty = 0;
+            let totalFreeQty = 0;
             let totalPrice = 0;
 
             itemsContainer.innerHTML = cart.map(function (item, idx) {
-                const lineTotal = item.price * item.qty;
+                const isFree = !!item.is_free;
+                const lineTotal = isFree ? 0 : (item.price * item.qty);
                 totalQty += item.qty;
+                if (isFree) totalFreeQty += item.qty;
                 totalPrice += lineTotal;
                 const maxInfo = item.maxStock !== undefined ? '<span style="color:#64748b; font-size:0.7rem; margin-left:6px;">(Available: ' + item.maxStock + ')</span>' : '';
+                const freeBadge = isFree ? '<span class="free-item-badge">FREE</span>' : '';
+                const priceLine = isFree
+                    ? '<span style="color:#15803d; font-weight:700;">FREE &bull; &#8369;0.00</span> <span style="color:#64748b; font-size:0.72rem;">(Deducts ' + item.qty + ' stock)</span>'
+                    : '&#8369;' + item.price.toFixed(2) + ' &times; ' + item.qty + ' = <strong>&#8369;' + lineTotal.toFixed(2) + '</strong>';
                 return (
                     '<div class="checkout-item">' +
                     '<div class="checkout-item-info">' +
-                    '<div class="checkout-item-name">' + escapeHtml(item.name) + '</div>' +
+                    '<div class="checkout-item-name">' + escapeHtml(item.name) + freeBadge + '</div>' +
                     '<div class="checkout-item-variant">Variant: ' + escapeHtml(item.variant || 'Standard') + maxInfo + '</div>' +
-                    '<div class="checkout-item-price">&#8369;' + item.price.toFixed(2) + ' &times; ' + item.qty + ' = <strong>&#8369;' + lineTotal.toFixed(2) + '</strong></div>' +
+                    '<div class="checkout-item-price">' + priceLine + '</div>' +
                     '</div>' +
                     '<div class="checkout-qty-controls">' +
                     '<button type="button" class="qty-btn" data-action="dec" data-idx="' + idx + '">&minus;</button>' +
@@ -1096,7 +1278,9 @@
                 );
             }).join('');
 
-            itemCountEl.textContent = String(totalQty);
+            itemCountEl.textContent = totalFreeQty > 0
+                ? (totalQty + ' (' + totalFreeQty + ' free)')
+                : String(totalQty);
             totalAmountEl.innerHTML = '&#8369;' + totalPrice.toFixed(2);
             submitBtn.disabled = false;
         }
@@ -1151,20 +1335,23 @@
                     return;
                 }
 
-                const cartKey = String(id) + '::' + String(variant);
+                const asFree = isNextScanFree;
+                const cartKey = String(id) + '::' + String(variant) + (asFree ? '::FREE' : '');
                 const existing = cart.find(function (c) { return c.key === cartKey; });
+                const usedInCart = getUsedStockForVariant(id, variant);
 
                 // 2. Check if requested quantity exceeds stock
+                if (usedInCart + 1 > stock) {
+                    playBeep(false);
+                    showCashierStockAlert(
+                        'SAGAD NA ANG STOCKS',
+                        'Hanggang <strong>' + stock + ' pcs</strong> lang ang available na stock para sa <strong>' + escapeHtml(name) + '</strong> (' + escapeHtml(variant) + ').'
+                    );
+                    showScannerToast('Kulang ang stock: Hanggang ' + stock + ' pcs lang available!', false);
+                    return;
+                }
+
                 if (existing) {
-                    if (existing.qty >= stock) {
-                        playBeep(false);
-                        showCashierStockAlert(
-                            'SAGAD NA ANG STOCKS',
-                            'Hanggang <strong>' + stock + ' pcs</strong> lang ang available na stock para sa <strong>' + escapeHtml(name) + '</strong> (' + escapeHtml(variant) + ').'
-                        );
-                        showScannerToast('Kulang ang stock: Hanggang ' + stock + ' pcs lang available!', false);
-                        return;
-                    }
                     existing.qty += 1;
                     existing.maxStock = stock;
                 } else {
@@ -1173,11 +1360,17 @@
                         id: id,
                         name: name,
                         variant: variant,
-                        price: price,
+                        price: asFree ? 0 : price,
+                        is_free: asFree,
                         image: image,
                         qty: 1,
                         maxStock: stock
                     });
+                }
+
+                if (asFree) {
+                    setFreeScanMode(false);
+                    showScannerToast('Added FREE: ' + name + ' (' + variant + ') — ₱0.00 (reduces stock)', true);
                 }
 
                 hideCashierStockAlert();
@@ -1197,7 +1390,8 @@
 
             if (action === 'inc') {
                 const item = cart[idx];
-                if (item.maxStock !== undefined && item.qty >= item.maxStock) {
+                const usedNow = getUsedStockForVariant(item.id, item.variant);
+                if (item.maxStock !== undefined && usedNow >= item.maxStock) {
                     playBeep(false);
                     showCashierStockAlert(
                         'SAGAD NA ANG STOCKS',
@@ -1221,6 +1415,7 @@
         if (clearBtn) {
             clearBtn.addEventListener('click', function () {
                 cart = [];
+                setFreeScanMode(false);
                 hideCashierStockAlert();
                 saveCart();
             });
@@ -1346,20 +1541,23 @@
                             return;
                         }
 
-                        const cartKey = String(data.id) + '::' + String(variant);
+                        const asFree = isNextScanFree;
+                        const cartKey = String(data.id) + '::' + String(variant) + (asFree ? '::FREE' : '');
                         const existing = cart.find(function (c) { return c.key === cartKey; });
+                        const usedInCart = getUsedStockForVariant(data.id, variant);
 
                         // 2. Check if adding exceeds available stock
+                        if (usedInCart + 1 > availableStock) {
+                            playBeep(false);
+                            showCashierStockAlert(
+                                'SAGAD NA ANG STOCKS',
+                                'Hanggang <strong>' + availableStock + ' pcs</strong> lang ang available na stock para sa <strong>' + escapeHtml(data.name) + '</strong> (' + escapeHtml(variant) + ').'
+                            );
+                            showScannerToast('Kulang ang stock: Hanggang ' + availableStock + ' pcs lang available!', false);
+                            return;
+                        }
+
                         if (existing) {
-                            if (existing.qty >= availableStock) {
-                                playBeep(false);
-                                showCashierStockAlert(
-                                    'SAGAD NA ANG STOCKS',
-                                    'Hanggang <strong>' + availableStock + ' pcs</strong> lang ang available na stock para sa <strong>' + escapeHtml(data.name) + '</strong> (' + escapeHtml(variant) + ').'
-                                );
-                                showScannerToast('Kulang ang stock: Hanggang ' + availableStock + ' pcs lang available!', false);
-                                return;
-                            }
                             existing.qty += 1;
                             existing.maxStock = availableStock;
                         } else {
@@ -1368,7 +1566,8 @@
                                 id: data.id,
                                 name: data.name,
                                 variant: variant,
-                                price: parseFloat(data.price || 0),
+                                price: asFree ? 0 : parseFloat(data.price || 0),
+                                is_free: asFree,
                                 image: data.display_image || '',
                                 qty: 1,
                                 maxStock: availableStock
@@ -1378,7 +1577,12 @@
                         hideCashierStockAlert();
                         saveCart();
                         playBeep(true);
-                        showScannerToast('Scanned: ' + data.name + ' (' + variant + ') added to cart!', true);
+                        if (asFree) {
+                            setFreeScanMode(false);
+                            showScannerToast('FREE Scanned: ' + data.name + ' (' + variant + ') — ₱0.00 (reduces stock)!', true);
+                        } else {
+                            showScannerToast('Scanned: ' + data.name + ' (' + variant + ') added to cart!', true);
+                        }
                     } else {
                         playBeep(false);
                         showCashierStockAlert(
